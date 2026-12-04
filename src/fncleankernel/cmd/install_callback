@@ -6,11 +6,29 @@ VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
 
 mkdir -p "$VAR/log" "$VAR/run" 2>/dev/null
 chmod +x "$APP/cmd/"* 2>/dev/null
-chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/web/server.py" 2>/dev/null
+chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/bin/watchdog.sh" "$APP/web/server.py" 2>/dev/null
 chmod -R a+rX "$APP/web" "$APP/ui" 2>/dev/null
 
 # 命令行入口，方便沿用 SSH 手动清理习惯：kclean scan / dry-run / clean
 ln -sf "$APP/bin/kclean" /usr/local/bin/kclean 2>/dev/null
+
+# ---- 状态自愈守护：注册 systemd timer（每 5 分钟检查 Web 端口）----
+# unit 里的路径是默认值；若设备用非标准 APPDEST/PKGVAR，这里动态改写后安装
+if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
+    UNIT_SVC=/etc/systemd/system/fncleankernel-watchdog.service
+    UNIT_TIMER=/etc/systemd/system/fncleankernel-watchdog.timer
+    sed -e "s#TRIM_APPDEST=/vol1/@appcenter/fncleankernel#TRIM_APPDEST=$APP#" \
+        -e "s#TRIM_PKGVAR=/vol1/@appdata/fncleankernel#TRIM_PKGVAR=$VAR#" \
+        -e "s#/vol1/@appcenter/fncleankernel/bin/watchdog.sh#$APP/bin/watchdog.sh#" \
+        "$APP/bin/fncleankernel-watchdog.service" > "$UNIT_SVC" 2>/dev/null
+    cp -f "$APP/bin/fncleankernel-watchdog.timer" "$UNIT_TIMER" 2>/dev/null
+    chmod 644 "$UNIT_SVC" "$UNIT_TIMER" 2>/dev/null
+    systemctl daemon-reload 2>/dev/null
+    # 先停再启，避免升级时残留旧 timer 的 OnBootSec 状态
+    systemctl disable --now fncleankernel-watchdog.timer >/dev/null 2>&1
+    systemctl enable --now fncleankernel-watchdog.timer >/dev/null 2>&1
+    echo "[fncleankernel] watchdog timer installed" >> "$VAR/log/install.log" 2>&1
+fi
 
 echo "[fncleankernel] installed; web=$APP/web/server.py" >> "$VAR/log/install.log" 2>&1
 exit 0

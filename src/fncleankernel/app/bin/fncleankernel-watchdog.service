@@ -1,0 +1,11 @@
+[Unit]
+Description=fncleankernel Web watchdog (self-heal)
+After=network-online.target
+
+[Service]
+Type=oneshot
+Environment=TRIM_APPDEST=/vol1/@appcenter/fncleankernel
+Environment=TRIM_PKGVAR=/vol1/@appdata/fncleankernel
+Environment=SERVICE_PORT=8097
+ExecStart=/vol1/@appcenter/fncleankernel/bin/watchdog.sh
+TimeoutStartSec=60

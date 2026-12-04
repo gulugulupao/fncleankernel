@@ -47,9 +47,11 @@
     return null;
   }
 
-  function renderDevice(R) {
+  function renderDevice(R, sshOverride) {
     var d = R.device || {};
     var parts = [];
+    // v1.7.4：允许传入实时 SSH 状态覆盖扫描缓存，避免用户开了 SSH 后横幅不消失
+    var s = sshOverride || R.ssh || {};
     // 只显示设备自己声明的事实：hostname 来自 /etc/hostname，
     // 机型名来自 /proc/device-tree/model（回退 board.json model.name）。
     // 拿不到就省略，绝不显示 unknown 或靠白名单猜。
@@ -57,7 +59,6 @@
     if (d.model_name) parts.push('<span>机型 <b>' + esc(d.model_name) + '</b></span>');
     if (d.fnos) parts.push('<span>fnOS <b>' + esc(d.fnos) + '</b></span>');
     if (d.kernel) parts.push('<span>内核 <b>' + esc(d.kernel) + '</b></span>');
-    var s = R.ssh || {};
     // SSH 恒 True 时不占位置，未开启才提示（横幅有完整说明）
     if (s.ok === false) parts.push('<span class="dev-warn">SSH 未开启</span>');
     $('devbar').innerHTML = parts.join('') || '<span>设备信息不可用</span>';
@@ -393,7 +394,13 @@
     if (!pl.length) {
       $('plan').innerHTML = '<b>清理计划：</b>没有可安全删除的旧内核，当前运行内核与最新版本内核均需保留。';
     } else {
-      $('plan').innerHTML = '<b>清理计划（' + pl.length + ' 个包）：</b><br><span class="mono">' +
+      // 一个旧内核版本 = image + headers + modules 三个包；按 image 数版本，
+      // 避免与顶部"发现 N 个旧内核"的口径看起来矛盾。
+      var nVer = pl.filter(function (p) { return /^linux-image-\d/.test(p); }).length;
+      var verTxt = nVer > 0
+        ? nVer + ' 个旧内核版本（共 ' + pl.length + ' 个包：内核镜像 + 头文件 + 模块）'
+        : pl.length + ' 个残留包';
+      $('plan').innerHTML = '<b>清理计划：' + verTxt + '</b><br><span class="mono">' +
         esc(pl.join('  ')) + '</span>';
     }
     renderCache(R);
@@ -693,5 +700,70 @@
     document.body.removeChild(a);
     setTimeout(function () { btn.disabled = false; }, 3000);
   });
+
+  // ===== v1.7.3 网络诊断 =====
+  $('btn-netcheck').addEventListener('click', function () {
+    var btn = $('btn-netcheck');
+    var box = $('netcheck-result');
+    btn.disabled = true;
+    btn.textContent = '诊断中…';
+    fetch('/api/netcheck', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        btn.disabled = false;
+        btn.textContent = '重新诊断';
+        box.hidden = false;
+        var facts = [
+          ['服务端口', d.port + (d.port_listening ? ' · 正常监听' : ' · 未监听'), d.port_listening ? 'good' : 'bad'],
+          ['安全模式', d.security_mode || '—', ''],
+          ['自愈守护', d.watchdog_enabled ? '已启用' : '已禁用', d.watchdog_enabled ? 'good' : 'bad'],
+          ['当前 Host', d.host || '—', ''],
+          ['当前 Origin', d.origin || '—', ''],
+          ['可信域名', (d.trusted_origins && d.trusted_origins.length) ? d.trusted_origins.join('、') : '（无）', ''],
+          ['守护最近动作', d.watchdog_last_log || '（无记录）', '']
+        ];
+        $('netcheck-facts').innerHTML = facts.map(function (x) {
+          return '<div class="nc-item ' + x[2] + '"><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>';
+        }).join('');
+        $('netcheck-hints').innerHTML = (d.hints || []).map(function (h) {
+          var isWarn = /^警告|未登记|禁用/.test(h);
+          return '<div class="' + (isWarn ? 'warn' : '') + '">' + esc(h) + '</div>';
+        }).join('');
+        pill(d.port_listening ? 'ok' : 'danger', d.port_listening ? '网络诊断完成' : '诊断：端口未监听');
+      })
+      .catch(function (e) {
+        btn.disabled = false;
+        btn.textContent = '开始网络诊断';
+        box.hidden = false;
+        $('netcheck-facts').innerHTML = '';
+        $('netcheck-hints').innerHTML = '<div class="warn">诊断请求失败：' + esc(String(e)) + '</div>';
+      });
+  });
+
+  // ===== v1.7.4 SSH 状态实时刷新 =====
+  // 扫描结果里的 SSH 状态是缓存的（页面加载时取一次），用户开了 SSH 后横幅不会消失。
+  // 这里加轻量轮询（只查 systemctl is-active，毫秒级）+ 手动刷新按钮。
+  var sshTimer = null;  // lastScan 在文件顶部已声明，这里不要重复 var
+  function refreshSsh(showFeedback) {
+    fetch('/api/ssh-status', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .then(function (d) {
+        if (!d.ok || !d.ssh) return;
+        if (lastScan) renderDevice(lastScan, d.ssh);
+        if (showFeedback) {
+          pill(d.ssh.ok ? 'ok' : 'warn', d.ssh.ok ? 'SSH 已开启' : 'SSH 仍未开启');
+        }
+      })
+      .catch(function () { /* 轮询失败静默，不影响主流程 */ });
+  }
+  $('btn-ssh-refresh').addEventListener('click', function () {
+    refreshSsh(true);
+  });
+  // 页面加载后 30 秒起轮询，每 30 秒一次；只在 SSH 未开启时有用，开了之后停掉
+  sshTimer = setInterval(function () {
+    var banner = $('ssh-banner');
+    if (banner && banner.hidden === false) refreshSsh(false);
+  }, 30000);
+
   scan();
 })();

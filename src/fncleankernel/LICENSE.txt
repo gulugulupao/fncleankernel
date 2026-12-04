@@ -1,5 +1,5 @@
 =======================================================================
-fncleankernel（旧内核清理）V1.7.2 — LICENSE（开源授权 / Open Source License）
+系统盘清理助手 fncleankernel V1.7.5 — LICENSE（开源授权 / Open Source License）
 授权采用 MIT License，并附加保护条款与支持范围声明。
 Licensed under the MIT License with Additional Protection Terms
 and a Support Scope & Disclaimer.
@@ -69,7 +69,7 @@ restrictions; in case of conflict, this section prevails.
 
 3. 修改后分发约束 / Distribution of Modified Versions
    对源码进行修改后，允许以学习交流为目的发布修改版，但不得使用原项目
-   名称（fncleankernel / 旧内核清理）、原图标及相关标识，以免造成混淆。
+   名称（系统盘清理助手 / fncleankernel）、原图标及相关标识，以免造成混淆。
    Modified versions may be shared for study and exchange, but must not use
    the original project name, icons or marks.
 
@@ -121,6 +121,6 @@ restrictions; in case of conflict, this section prevails.
   The prebuilt fpk contains all source and scripts under this license.
 
 =======================================================================
-fncleankernel（旧内核清理）V1.7.2
+系统盘清理助手 fncleankernel V1.7.5
 © 2026 很多问题的小明同学 · GitHub @gulugulupao
 =======================================================================

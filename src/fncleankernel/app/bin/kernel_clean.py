@@ -1200,8 +1200,15 @@ def precheck(R):
                              hint='新内核与 initramfs 要写在这里，先清理'))
         blocking.append('boot')
     if R['purge_list']:
+        # 一个旧内核版本对应 image + headers + modules 三个包。
+        # 按 image 包数内核版本，避免"发现 1 个旧内核"与"3 个包"看起来矛盾。
+        n_versions = sum(1 for p in R['purge_list'] if IMG_RE.match(p))
+        n_pkgs = len(R['purge_list'])
+        value = ('%d 个旧内核（共 %d 个包：内核镜像 + 头文件 + 模块）'
+                 % (n_versions, n_pkgs)) if n_versions > 1 else (
+                 '1 个旧内核（含 %d 个包：内核镜像 + 头文件 + 模块）' % n_pkgs)
         items.append(dict(key='oldkernel', label='可清理旧内核',
-                          value='%d 个包' % len(R['purge_list']),
+                          value=value,
                           ok=False, hint='建议先清掉再更新'))
     ok = all(x['ok'] for x in items if x['key'] in blocking)
     return dict(

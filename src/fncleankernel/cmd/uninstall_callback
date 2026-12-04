@@ -7,4 +7,12 @@ VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
 pkill -f "$APP/web/server.py" 2>/dev/null
 rm -f "$VAR/run/web.pid"
 if [ -L /usr/local/bin/kclean ]; then rm -f /usr/local/bin/kclean; fi
+
+# ---- 移除状态自愈守护 ----
+if command -v systemctl >/dev/null 2>&1; then
+    systemctl disable --now fncleankernel-watchdog.timer >/dev/null 2>&1
+    rm -f /etc/systemd/system/fncleankernel-watchdog.service \
+          /etc/systemd/system/fncleankernel-watchdog.timer 2>/dev/null
+    systemctl daemon-reload 2>/dev/null
+fi
 exit 0

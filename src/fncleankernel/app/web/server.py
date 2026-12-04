@@ -469,6 +469,97 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False))
 
+    def _netcheck(self):
+        """v1.7.3 只读网络自检：报告当前入口/安全模式/信任域名 + 修复指引。"""
+        import socket as _sock
+        host = self.headers.get('Host', '')
+        origin = self.headers.get('Origin', '') or '(无，直连)'
+        referer = self.headers.get('Referer', '') or '(无)'
+
+        # 安全模式
+        mode = ''
+        try:
+            with open(_MODE_FILE, 'r', encoding='utf-8') as f:
+                mode = f.read().strip()
+        except Exception:
+            pass
+        mode_label = {'': '默认（推荐）', 'loose': '宽松', 'strict': '严格'}.get(mode, mode)
+
+        # 信任域名
+        trusted = []
+        try:
+            with open(_SETTINGS_FILE, 'r', encoding='utf-8') as f:
+                trusted = [x.strip() for x in f if x.strip() and not x.startswith('#')]
+        except Exception:
+            pass
+
+        # 端口监听自检（本机回环）
+        port_ok = False
+        try:
+            s = _sock.socket()
+            s.settimeout(1)
+            s.connect(('127.0.0.1', PORT))
+            port_ok = True
+            s.close()
+        except Exception:
+            pass
+
+        # watchdog 状态
+        wd_disabled = os.path.exists(os.path.join(VAR, 'watchdog.disabled'))
+        wd_log = os.path.join(VAR, 'log', 'watchdog.log')
+        wd_last = ''
+        try:
+            if os.path.exists(wd_log):
+                with open(wd_log, 'r', encoding='utf-8', errors='replace') as f:
+                    lines = [x for x in f if x.strip()]
+                wd_last = lines[-1].strip() if lines else '(空)'
+        except Exception:
+            pass
+
+        # 场景判断 + 指引
+        hints = []
+        host_name = host.split(':')[0] if host else ''
+        is_ip = False
+        try:
+            _sock.inet_aton(host_name)
+            is_ip = True
+        except Exception:
+            pass
+
+        if port_ok:
+            hints.append('服务端口正常监听，页面能打开说明本机到服务的链路是通的。')
+        else:
+            hints.append('警告：本机回环端口未监听，服务可能已假死，请点「重新扫描」触发或 SSH 执行 appcenter-cli restart fncleankernel。')
+
+        if is_ip or host_name in ('localhost', '127.0.0.1'):
+            hints.append('当前用 IP 直连（局域网），这是默认允许的场景，无需额外配置。')
+        elif host_name.endswith(('fnos.net', 'fnnas.com')):
+            hints.append('当前走 FN Connect 官方域名，默认允许。')
+        elif not host_name:
+            hints.append('无法读取 Host，请直接刷新页面重试。')
+        else:
+            if any(host_name == t or host_name.endswith('.' + t) for t in trusted):
+                hints.append('当前域名已在可信列表，配置正确。')
+            elif mode == 'loose':
+                hints.append('当前是宽松模式，同源即放行——自建 DDNS 零配置，但防护较弱。')
+            else:
+                hints.append('当前域名未登记！外网打不开请在飞牛应用中心 → 本应用「设置」→ 可信入口域名里加上 ' + host_name)
+
+        if wd_disabled:
+            hints.append('自愈守护已被手动禁用（watchdog.disabled 存在）。')
+        else:
+            hints.append('自愈守护已启用：每 5 分钟检查端口，假死时自动重启服务。')
+
+        return self._json(dict(
+            ok=True, app='fncleankernel', port=PORT,
+            host=host or '(无)', origin=origin, referer=referer,
+            security_mode=mode_label, trusted_origins=trusted,
+            port_listening=port_ok,
+            watchdog_enabled=not wd_disabled,
+            watchdog_last_log=wd_last[:200],
+            hints=hints,
+        ))
+
     def do_GET(self):
         ok, why = self._get_allowed()
         if not ok:
@@ -490,6 +581,24 @@ class Handler(BaseHTTPRequestHandler):
                                        kernels=[], warnings=[], log=[]))
         if path_only == '/api/health':
             return self._json(dict(ok=True, app='fncleankernel', port=PORT))
+        if path_only == '/api/netcheck':
+            # v1.7.3：网络可达性自检。只读，报告当前入口、安全模式、信任域名，
+            # 并针对常见"打不开"场景给出可操作的修复指引。
+            return self._netcheck()
+        if path_only == '/api/ssh-status':
+            # v1.7.4：SSH 状态实时查询。只跑 systemctl is-active，毫秒级；
+            # 前端轮询用它刷新提示，避免用户开了 SSH 后横幅仍显示"未开启"。
+            import subprocess as _sp
+            try:
+                p = _sp.run(['systemctl', 'is-active', 'ssh'],
+                            capture_output=True, text=True, timeout=10)
+                active = p.stdout.strip() == 'active'
+                hint = '' if active else (
+                    'SSH 未开启：请在 飞牛 OS「设置 → 终端/SSH」中手动开启，'
+                    '以便清理异常时可以从电脑远程进入设备排障。')
+                return self._json(dict(ok=True, ssh=dict(ok=active, active=active, hint=hint)))
+            except Exception as e:
+                return self._json(dict(ok=False, error=str(e)))
         if path_only == '/api/selfcheck':
             # v1.7 F1：只读安全自检，独立于 scan 缓存，每次真跑
             if not SCAN_BUSY.acquire(blocking=False):

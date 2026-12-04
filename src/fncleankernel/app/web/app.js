@@ -52,11 +52,10 @@
     var parts = [];
     // v1.7.4：允许传入实时 SSH 状态覆盖扫描缓存，避免用户开了 SSH 后横幅不消失
     var s = sshOverride || R.ssh || {};
-    // 只显示设备自己声明的事实：hostname 来自 /etc/hostname，
-    // 机型名来自 /proc/device-tree/model（回退 board.json model.name）。
-    // 拿不到就省略，绝不显示 unknown 或靠白名单猜。
+    // 只显示设备自己声明的事实：hostname / fnOS / 内核版本。
+    // 机型名（d.model_name）不在界面显示——后端照常采集并写入诊断包，
+    // 排障时从诊断包读机型，页面只对普通访问者隐藏。
     if (d.hostname) parts.push('<span>设备 <b>' + esc(d.hostname) + '</b></span>');
-    if (d.model_name) parts.push('<span>机型 <b>' + esc(d.model_name) + '</b></span>');
     if (d.fnos) parts.push('<span>fnOS <b>' + esc(d.fnos) + '</b></span>');
     if (d.kernel) parts.push('<span>内核 <b>' + esc(d.kernel) + '</b></span>');
     // SSH 恒 True 时不占位置，未开启才提示（横幅有完整说明）
@@ -91,7 +90,7 @@
     }
     // v1.6.2：free 必须用引擎从 df 读到的 avail_kb，不能用 total - du 之和。
     // du 统计的是文件逻辑占用，btrfs 的块分配/稀疏文件会让它远大于 df 的实际
-    // 可用量；此前在 OES 上 du 合计 6.12G/总 6.15G，算出"可用 27MB"，而 df
+    // 可用量；此前在真机上 du 合计 6.12G/总 6.15G，算出"可用 27MB"，而 df
     // 真实可用 1.48G，构成条显示几乎满、误导用户。
     var free = Number(b.avail_kb);
     if (!isFinite(free) || free < 0) free = Math.max(0, total - usr - varKb - other);
@@ -364,7 +363,7 @@
     // 第 4 张卡改为「更新前建议线」，数值来自真机实测 profile，不写死
     var prof = (R.precheck || {}).profile || {};
     $('s-safe').textContent = prof.safe_kb ? mb(prof.safe_kb) : '1.29 GB';
-    $('s-safe').title = '来自 OEC fnOS 1.2.1000→1.2.1010 单次实测，其它机型仅供参考';
+    $('s-safe').title = '来自真机单次实测，其它机型仅供参考';
     $('s-safe-foot').textContent = prof.peak_kb
       ? '更新峰值参考 ' + mb(prof.peak_kb) : '更新峰值参考 1.11 GB';
 

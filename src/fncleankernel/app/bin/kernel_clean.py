@@ -4,7 +4,7 @@
 fncleankernel — 通用 ARM 飞牛 fnOS 系统盘清理引擎（以 root 运行）
 对外显示名「系统盘清理助手」；内部 appname 保持 fncleankernel 不变。
 
-设计依据：用户现有手动流程（OEC /root/.bash_history 实证）
+设计依据：用户现有手动流程（真机 bash_history 实证）
     for pkg in $(dpkg -l | grep linux-image | awk '{print $2}'); do sudo apt-mark unhold $pkg; done
     sudo apt-get purge linux-image-<旧版本>
     sudo update-grub
@@ -46,7 +46,7 @@ LOGFILE = os.path.join(LOGDIR, 'clean.log')
 LOW_SPACE_KB = 800 * 1024          # 清理后根分区可用低于 800MB → 空间仍紧张
 GRUB_TIMEOUT = 240
 
-# ===== 2026-11-12 OEC 真机实测：fnOS 1.2.1000 → 1.2.1010 系统更新 =====
+# ===== 2026-11-12 真机实测：fnOS 1.2.1000 → 1.2.1010 系统更新 =====
 # 高频采样（2s 间隔，326 条，22:25:33–22:37:02）捕获的完整峰值，
 # 原始数据在 _update_probe_data/ 与分析输出 _update_analysis.txt。
 UPDATE_PEAK_KB = 1160604       # 峰值相对基线增量 ≈ 1.11 GB
@@ -604,7 +604,7 @@ def _split_mbox(data):
 def _cron_mail_info():
     """只读：只统计 sleep_check.sh 定时任务产生的 Cron 通知。
 
-    真机实测 OEC 有 58 封非 Cron 邮件（退信 / SECURITY information），
+    真机实测有 58 封非 Cron 邮件（退信 / SECURITY information），
     绝不能把整个 spool truncate 掉。
     """
     total_bytes = cron_bytes = 0
@@ -1176,7 +1176,7 @@ def disk_breakdown():
 
 
 def precheck(R):
-    """A2 更新前预检：阈值来自 2026-11-12 OEC 真机更新峰值实测。"""
+    """A2 更新前预检：阈值来自 2026-11-12 真机更新峰值实测。"""
     sp, bl = R['space'], R['bootloader']
     avail = sp['root_before_kb']
     # 精简后：只留「独有判断」两项 + 有旧内核时才出现的第三项。
@@ -1217,7 +1217,7 @@ def precheck(R):
         profile=dict(peak_kb=UPDATE_PEAK_KB, net_kb=UPDATE_NET_KB,
                      tmp_kb=UPDATE_TMP_KB, min_avail_kb=UPDATE_MIN_AVAIL_KB,
                      safe_kb=UPDATE_SAFE_KB,
-                     source='OEC fnOS 1.2.1000→1.2.1010 / 2026-11-12'))
+                     source='真机 fnOS 1.2.1000→1.2.1010 / 2026-11-12'))
 
 
 def do_scan(force=False):
@@ -1860,7 +1860,7 @@ def do_diagnose():
     try:
         cur = _run(['uname', '-r']).split()[0]
         # 只从 du 输出取「实际占空间」的目录，并排除 0 字节空目录
-        # （OES 上 c1151 就是 0 字节空壳，不应报成野生残留误导用户）
+        # （真机上 c1151 就是 0 字节空壳，不应报成野生残留误导用户）
         wild = []
         for line in D['sections'].get('modules_dirs', '').splitlines():
             m = re.match(r'^\s*([\d.]+)([KMGTP]?)\s+(?:/usr)?/lib/modules/([^\s/]+)', line)

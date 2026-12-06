@@ -1,10 +1,12 @@
 #!/bin/bash
 # fncleankernel 生命周期：start / stop / status
+# v1.7.8：Web 服务以包用户运行，监听 unix socket 交给统一网关转发
+# （网关负责校验 NAS 登录态；不再监听 0.0.0.0，不再以 root 跑 Web）
 # 后端复用宿主 Python3（设备实测 3.11.2），零 Docker、零第三方依赖。
 set +e
 APP="${TRIM_APPDEST:-/vol1/@appcenter/fncleankernel}"
 VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
-PORT="${SERVICE_PORT:-8097}"
+SOCKET="$APP/app.sock"
 WEB="$APP/web/server.py"
 LOG="$VAR/log"
 RUN="$VAR/run"
@@ -13,13 +15,10 @@ PY="${KC_PYTHON:-/usr/bin/python3}"
 
 mkdir -p "$LOG" "$RUN" 2>/dev/null
 
-wait_tcp () {
-    local port="$1" tries="$2" i=0
+wait_sock () {
+    local tries="$1" i=0
     while [ $i -lt "$tries" ]; do
-        if (exec 3<>"/dev/tcp/127.0.0.1/$port") 2>/dev/null; then
-            exec 3>&- 3<&- 2>/dev/null
-            return 0
-        fi
+        [ -S "$SOCKET" ] && return 0
         sleep 1
         i=$((i+1))
     done
@@ -28,21 +27,21 @@ wait_tcp () {
 
 do_start () {
     if [ -f "$PID" ] && kill -0 "$(cat "$PID" 2>/dev/null)" 2>/dev/null; then
-        if wait_tcp "$PORT" 2; then exit 0; fi
+        if wait_sock 2; then exit 0; fi
     fi
-    rm -f "$PID"
-    nohup env SERVICE_PORT="$PORT" TRIM_APPDEST="$APP" TRIM_PKGVAR="$VAR" \
+    rm -f "$PID" "$SOCKET"
+    nohup env GATEWAY_PREFIX="/app/fncleankernel" SOCKET_PATH="$SOCKET" \
+        TRIM_APPDEST="$APP" TRIM_PKGVAR="$VAR" \
         "$PY" "$WEB" >"$LOG/web.log" 2>&1 &
     echo $! > "$PID"
-    # 给 checkport 健康检查留窗口（对齐 fnOS 原生应用惯例）
-    wait_tcp "$PORT" 12
+    wait_sock 12
     exit 0
 }
 
 do_stop () {
     [ -f "$PID" ] && kill "$(cat "$PID" 2>/dev/null)" 2>/dev/null
     pkill -f "$APP/web/server.py" 2>/dev/null
-    rm -f "$PID"
+    rm -f "$PID" "$SOCKET"
     exit 0
 }
 

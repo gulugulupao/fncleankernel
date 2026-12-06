@@ -1,6 +1,9 @@
 /* fncleankernel 前端 · 零依赖 */
 (function () {
   'use strict';
+  // v1.7.8：统一网关前缀。网关把 /app/fncleankernel 下的请求转发到 unix socket，
+  // 服务端会剥掉前缀；前端所有 API 请求必须带同一前缀才能命中路由。
+  var BASE = '/app/fncleankernel';
   // v1.7：老版 Android WebView（飞牛 App 内置浏览器）没有 Promise.prototype.finally，
   // 一旦调用就抛 TypeError，导致 .finally 里的按钮状态恢复永远不执行 —— 表现就是
   // 「点一次安全自检/扫描/清理后按钮永久变灰，再点没反应」。补一个标准 polyfill。
@@ -283,7 +286,7 @@
 
   /* ===== A3 历史趋势 / S5 上次结果与日志 ===== */
   function loadHistory() {
-    fetch('/api/history', { cache: 'no-store' })
+    fetch(BASE + '/api/history', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (D) {
         var rows = (D.rows || []).slice(-16);
@@ -317,7 +320,7 @@
   }
 
   function loadLast() {
-    fetch('/api/last', { cache: 'no-store' })
+    fetch(BASE + '/api/last', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (R) {
         if (!R || !R.time) {
@@ -512,7 +515,7 @@
     pill('busy', '扫描中');
     $('btn-scan').disabled = true;
     // E3：「重新扫描」按钮穿透服务端节流与 du 缓存，首屏加载走缓存。
-    fetch(force ? '/api/scan?force=1' : '/api/scan', { cache: 'no-store' })
+    fetch(BASE + (force ? '/api/scan?force=1' : '/api/scan'), { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (R) {
         renderScan(R);
@@ -552,7 +555,7 @@
     btn.textContent = '清理中…（约 1–3 分钟）';
     pill('busy', '清理执行中');
     $('action-note').textContent = '正在执行，请勿关闭页面';
-    fetch('/api/clean', {
+    fetch(BASE + '/api/clean', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json',
                  'X-Fnclean-Client': 'web' },
@@ -607,7 +610,7 @@
     if (!window.confirm('再次确认：将修改 ' + rows.length +
       ' 份定时任务，只补输出重定向，改前自动备份原始配置。\n\n继续？')) return;
     cronClose();
-    fetch('/api/fix-cron-mail', {
+    fetch(BASE + '/api/fix-cron-mail', {
       method: 'POST',
       headers: { 'Content-Type': 'application/json',
                  'X-Fnclean-Client': 'web' },
@@ -646,7 +649,7 @@
     card.hidden = false;
     $('selfcheck-verdict').textContent = '正在只读检查（不改系统）…';
     $('selfcheck-list').innerHTML = '';
-    fetch('/api/selfcheck', { cache: 'no-store' })
+    fetch(BASE + '/api/selfcheck', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         $('selfcheck-verdict').textContent = d.verdict || d.status_text || '—';
@@ -687,7 +690,7 @@
     // Content-Disposition: attachment，比 fetch→blob→a.click() 可靠得多。
     // 一个临时链接元素即可，普通浏览器与 App WebView 都用同一条路。
     var a = document.createElement('a');
-    a.href = '/api/diagnose';
+    a.href = BASE + '/api/diagnose';
     a.download = 'fncleankernel-diagnose.zip';
     document.body.appendChild(a);
     try {
@@ -706,7 +709,7 @@
     var box = $('netcheck-result');
     btn.disabled = true;
     btn.textContent = '诊断中…';
-    fetch('/api/netcheck', { cache: 'no-store' })
+    fetch(BASE + '/api/netcheck', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         btn.disabled = false;
@@ -744,7 +747,7 @@
   // 这里加轻量轮询（只查 systemctl is-active，毫秒级）+ 手动刷新按钮。
   var sshTimer = null;  // lastScan 在文件顶部已声明，这里不要重复 var
   function refreshSsh(showFeedback) {
-    fetch('/api/ssh-status', { cache: 'no-store' })
+    fetch(BASE + '/api/ssh-status', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
       .then(function (d) {
         if (!d.ok || !d.ssh) return;

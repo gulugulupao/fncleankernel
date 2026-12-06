@@ -6,8 +6,27 @@ VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
 
 mkdir -p "$VAR/log" "$VAR/run" 2>/dev/null
 chmod +x "$APP/cmd/"* 2>/dev/null
-chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/bin/watchdog.sh" "$APP/web/server.py" 2>/dev/null
+chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/bin/watchdog.sh" \
+         "$APP/bin/kc-priv.sh" "$APP/web/server.py" 2>/dev/null
 chmod -R a+rX "$APP/web" "$APP/ui" 2>/dev/null
+
+# v1.7.8：最小特权白名单。只放行 kc-priv.sh 一个入口，脚本内部再校验 action 与包名。
+# 包用户 fncleankernel 由 fnOS 依 config/privilege 自动创建。
+# install_callback 在包用户创建前后都可能执行，TRIM_USERNAME 未必已注入；
+# 应用名固定，直接用常量更可靠。
+PKGUSER="fncleankernel"
+SUDOERS=/etc/sudoers.d/fncleankernel
+cat > "$SUDOERS.tmp" <<EOF
+# fncleankernel v1.7.8: only the restricted privilege helper is allowed
+$PKGUSER ALL=(root) NOPASSWD: $APP/bin/kc-priv.sh
+EOF
+if command -v visudo >/dev/null 2>&1 && visudo -c -f "$SUDOERS.tmp" >/dev/null 2>&1; then
+    install -m 0440 -o root -g root "$SUDOERS.tmp" "$SUDOERS" 2>/dev/null
+    echo "[fncleankernel] sudoers whitelist installed for $PKGUSER" >> "$VAR/log/install.log" 2>&1
+else
+    echo "[fncleankernel] WARN: sudoers not installed (visudo check failed)" >> "$VAR/log/install.log" 2>&1
+fi
+rm -f "$SUDOERS.tmp"
 
 # 命令行入口，方便沿用 SSH 手动清理习惯：kclean scan / dry-run / clean
 ln -sf "$APP/bin/kclean" /usr/local/bin/kclean 2>/dev/null

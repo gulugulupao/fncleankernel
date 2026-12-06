@@ -127,6 +127,7 @@ def sh(cmd, timeout=600):
         return 125, '', repr(e)
 
 
+
 def read_file(path, limit=4000):
     try:
         with open(path, 'r', encoding='utf-8', errors='replace') as f:
@@ -973,8 +974,7 @@ def cache_clean(R, ids):
                     e['rc'] = 127
                     e['detail'] = '缺少 rsyslog 轮转规则，已跳过'
                 else:
-                    rc, out, err = sh(['logrotate', '-f', RSYSLOG_CONF],
-                                      timeout=180)
+                    rc, out, err = sh(['logrotate', '-f', RSYSLOG_CONF], timeout=180)
                     # 轮转只把内容搬到 .1，必须把轮转件删掉才真正释放空间
                     rot = _rotated_log_files()
                     will_free = _files_size(rot)

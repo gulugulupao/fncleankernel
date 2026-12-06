@@ -7,6 +7,8 @@ VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
 pkill -f "$APP/web/server.py" 2>/dev/null
 rm -f "$VAR/run/web.pid"
 if [ -L /usr/local/bin/kclean ]; then rm -f /usr/local/bin/kclean; fi
+# v1.7.8：移除最小特权白名单
+rm -f /etc/sudoers.d/fncleankernel /etc/sudoers.d/fncleankernel.tmp 2>/dev/null
 
 # ---- 移除状态自愈守护 ----
 if command -v systemctl >/dev/null 2>&1; then

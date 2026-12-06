@@ -7,7 +7,8 @@ v1.5.5 安全加固：
   S2 GET /api/scan 节流 + 独立锁 —— 挡跨站 <img> 触发的重子进程 DoS；支持 ?force=1
   S3 跨站 GET 一律拒绝（Sec-Fetch-Site）—— cron_source / 日志不再被外部网页拉取
   S4 请求体上限 + 连接超时 + 写接口统一串行锁
-  保持用户已拍板的基线：默认 0.0.0.0 无认证、不改绑、不加登录。
+  v1.7.8 安全加固：Web 服务以包用户运行，只监听 Unix Socket，
+  由飞牛统一网关转发并校验 NAS 登录态；不再监听 0.0.0.0。
 """
 import io
 import ipaddress
@@ -23,6 +24,7 @@ import urllib.parse
 import zipfile
 from datetime import datetime
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
+from socketserver import ThreadingMixIn, UnixStreamServer
 
 WEB = os.path.dirname(os.path.abspath(__file__))
 APP = os.path.dirname(WEB)
@@ -39,10 +41,15 @@ ACCESS_LOCK = threading.Lock()
 ACCESS_MAX = 200
 PORT = int(os.environ.get('SERVICE_PORT') or
            os.environ.get('TRIM_SERVICE_PORT') or 8097)
-# 飞牛应用中心 ui/config 是 type:url + protocol:http + port:8097，
-# 浏览器直连该端口（实测 80 端口无对应反代路径）。默认保持 0.0.0.0 以免
-# 应用打不开；可用 FNCLEAN_BIND=127.0.0.1 切换为仅本机可连（会牺牲直连入口）。
-BIND = os.environ.get('FNCLEAN_BIND') or '0.0.0.0'
+# v1.7.8 安全加固（飞牛审核要求）：
+# - 不再监听 0.0.0.0，改监听 Unix Socket，由飞牛统一网关转发并校验 NAS 登录态
+# - 网关前缀 /app/fncleankernel 下的请求会被剥掉前缀再路由
+# SOCKET_PATH 由 cmd/main 传入 ${TRIM_APPDEST}/app.sock；独立调试可用
+# FNCLEAN_BIND=127.0.0.1 + FNCLEAN_TCP=1 临时起 TCP（仅供本机开发，勿用于分发）
+GATEWAY_PREFIX = os.environ.get('GATEWAY_PREFIX') or '/app/fncleankernel'
+SOCKET_PATH = os.environ.get('SOCKET_PATH') or os.path.join(APP, 'app.sock')
+TCP_DEBUG = os.environ.get('FNCLEAN_TCP') == '1'
+BIND = os.environ.get('FNCLEAN_BIND') or '127.0.0.1'
 
 BUSY = threading.Lock()          # 所有写操作（clean / fix-cron）共用，串行化
 SCAN_BUSY = threading.Lock()     # scan 独立锁，避免并发起多个重引擎进程
@@ -225,9 +232,17 @@ def run_engine(args, timeout=1300):
     env = os.environ.copy()
     env.setdefault('TRIM_APPDEST', APP)
     env.setdefault('TRIM_PKGVAR', VAR)
+    # v1.7.8：Web 以包用户运行；只有写操作（--clean / --fix-cron-mail）需要 root。
+    # 通过 sudoers 放行的最小代理 kc-priv.sh 执行，代理内部再校验 action。
+    # 只读扫描 / 自检 / 诊断仍是包用户直接跑，不碰 sudo。
+    write_ops = ('--clean', '--fix-cron-mail')
+    if any(a in write_ops for a in args):
+        cmd = ['sudo', '-n', os.path.join(APP, 'bin', 'kc-priv.sh'),
+               '--engine'] + [a for a in args if a in write_ops]
+    else:
+        cmd = [sys.executable, ENGINE] + args
     try:
-        p = subprocess.run([sys.executable, ENGINE] + args,
-                           capture_output=True, text=True, timeout=timeout,
+        p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                            env=env, errors='replace')
         out = (p.stdout or '').strip()
         try:
@@ -469,6 +484,14 @@ class Handler(BaseHTTPRequestHandler):
     def _json(self, obj, code=200):
         self._send(code, json.dumps(obj, ensure_ascii=False))
 
+    def _normalize_path(self):
+        """v1.7.8：剥掉统一网关前缀。网关转发的 self.path 是
+        /app/fncleankernel/api/scan 这类带前缀路径，内部路由仍按 /api/scan。"""
+        p = self.path or '/'
+        if GATEWAY_PREFIX and p.startswith(GATEWAY_PREFIX):
+            p = p[len(GATEWAY_PREFIX):] or '/'
+        self.path = p
+
     def _netcheck(self):
         """v1.7.3 只读网络自检：报告当前入口/安全模式/信任域名 + 修复指引。"""
         import socket as _sock
@@ -493,16 +516,8 @@ class Handler(BaseHTTPRequestHandler):
         except Exception:
             pass
 
-        # 端口监听自检（本机回环）
-        port_ok = False
-        try:
-            s = _sock.socket()
-            s.settimeout(1)
-            s.connect(('127.0.0.1', PORT))
-            port_ok = True
-            s.close()
-        except Exception:
-            pass
+        # v1.7.8：Web 改监听 unix socket，自检改为检查 socket 是否存在
+        port_ok = os.path.exists(SOCKET_PATH)
 
         # watchdog 状态
         wd_disabled = os.path.exists(os.path.join(VAR, 'watchdog.disabled'))
@@ -527,9 +542,9 @@ class Handler(BaseHTTPRequestHandler):
             pass
 
         if port_ok:
-            hints.append('服务端口正常监听，页面能打开说明本机到服务的链路是通的。')
+            hints.append('Web socket 正常，统一网关转发链路是通的。')
         else:
-            hints.append('警告：本机回环端口未监听，服务可能已假死，请点「重新扫描」触发或 SSH 执行 appcenter-cli restart fncleankernel。')
+            hints.append('警告：Web socket 不存在，服务可能已假死，请点「重新扫描」触发或 SSH 执行 appcenter-cli restart fncleankernel。')
 
         if is_ip or host_name in ('localhost', '127.0.0.1'):
             hints.append('当前用 IP 直连（局域网），这是默认允许的场景，无需额外配置。')
@@ -548,7 +563,7 @@ class Handler(BaseHTTPRequestHandler):
         if wd_disabled:
             hints.append('自愈守护已被手动禁用（watchdog.disabled 存在）。')
         else:
-            hints.append('自愈守护已启用：每 5 分钟检查端口，假死时自动重启服务。')
+            hints.append('自愈守护已启用：每 5 分钟检查 Web socket，假死时自动重启服务。')
 
         return self._json(dict(
             ok=True, app='fncleankernel', port=PORT,
@@ -561,6 +576,7 @@ class Handler(BaseHTTPRequestHandler):
         ))
 
     def do_GET(self):
+        self._normalize_path()
         ok, why = self._get_allowed()
         if not ok:
             return self._json(dict(status='ERROR', status_text='请求被拒绝',
@@ -804,6 +820,7 @@ class Handler(BaseHTTPRequestHandler):
         return self._json(R)
 
     def do_POST(self):
+        self._normalize_path()
         ok, why = self._write_allowed()
         if not ok:
             # v1.6.3：拒绝原因后附 Host/Origin 实值（脱敏），用户直接截图即可
@@ -864,8 +881,28 @@ class Handler(BaseHTTPRequestHandler):
 def main():
     os.makedirs(os.path.join(VAR, 'log'), exist_ok=True)
     os.makedirs(os.path.join(VAR, 'run'), exist_ok=True)
-    srv = ThreadingHTTPServer((BIND, PORT), Handler)
-    srv.daemon_threads = True
+
+    if TCP_DEBUG:
+        # 仅本地开发调试用，不用于分发
+        srv = ThreadingHTTPServer((BIND, PORT), Handler)
+        srv.daemon_threads = True
+        srv.serve_forever()
+        return
+
+    # 生产：Unix Socket，交给飞牛统一网关转发（网关已校验 NAS 登录态）
+    sock_dir = os.path.dirname(SOCKET_PATH)
+    os.makedirs(sock_dir, exist_ok=True)
+    if os.path.exists(SOCKET_PATH):
+        os.unlink(SOCKET_PATH)
+
+    class ThreadingUnixServer(ThreadingMixIn, UnixStreamServer):
+        daemon_threads = True
+
+    srv = ThreadingUnixServer(SOCKET_PATH, Handler)
+    try:
+        os.chmod(SOCKET_PATH, 0o666)  # 网关以 root 转发，需可写；目录本身受控
+    except Exception as e:
+        _web_log('SOCKET_CHMOD_FAIL', repr(e))
     srv.serve_forever()
 
 

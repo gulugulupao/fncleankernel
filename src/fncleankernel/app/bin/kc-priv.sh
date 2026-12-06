@@ -15,20 +15,28 @@ log() { echo "[$(date '+%Y-%m-%d %H:%M:%S')] $*" >> "$VAR/log/priv.log" 2>/dev/n
 
 case "$ACTION" in
     --engine)
-        # 只放行这两个写 action；scan / dry-run / diagnose 等只读操作不需要 root
+        # $1 是引擎 action，只放行这两个写操作；只读操作不需要 root
         case "${1:-}" in
             --clean|--fix-cron-mail) ;;
             *) echo "refused engine action: ${1:-}(none)" >&2; exit 2 ;;
         esac
-        # 禁止额外参数（防注入）；引擎从环境变量取目标
-        [ $# -eq 1 ] || { echo "too many engine args" >&2; exit 2; }
+        EACTION="$1"
+        shift
+        # 其余参数只允许 --items=<小写字母/下划线/逗号/连字符>，防注入。
+        # --items 必须完整透传，否则引擎按空列表处理（v1.7.8 实测踩坑）。
+        for a in "$@"; do
+            case "$a" in
+                --items=[a-z_,\-]*) ;;
+                *) echo "refused engine arg: $a" >&2; exit 2 ;;
+            esac
+        done
         [ -f "$ENGINE" ] || { echo "engine missing: $ENGINE" >&2; exit 3; }
         # 保留 LANG，避免 env_reset 让 grub-mkconfig 少生成 locale/gettext 行
         lang="${LANG:-en_US.UTF-8}"
-        log "engine $1 (LANG=$lang, uid=$(id -u))"
+        log "engine $EACTION $* (LANG=$lang, uid=$(id -u))"
         exec env LANG="$lang" TRIM_APPDEST="${TRIM_APPDEST:-/vol1/@appcenter/fncleankernel}" \
              TRIM_PKGVAR="$VAR" \
-             /usr/bin/python3 "$ENGINE" "$@"
+             /usr/bin/python3 "$ENGINE" "$EACTION" "$@"
         ;;
 
     *)

@@ -237,8 +237,10 @@ def run_engine(args, timeout=1300):
     # 只读扫描 / 自检 / 诊断仍是包用户直接跑，不碰 sudo。
     write_ops = ('--clean', '--fix-cron-mail')
     if any(a in write_ops for a in args):
+        # 完整透传参数：--items=... 等勾选项必须一起带过去，否则引擎按空列表处理。
+        # server.py 上游已对 items 做 ALLOWED_ITEMS 白名单过滤；代理侧再校验一次格式。
         cmd = ['sudo', '-n', os.path.join(APP, 'bin', 'kc-priv.sh'),
-               '--engine'] + [a for a in args if a in write_ops]
+               '--engine'] + list(args)
     else:
         cmd = [sys.executable, ENGINE] + args
     try:
@@ -566,10 +568,10 @@ class Handler(BaseHTTPRequestHandler):
             hints.append('自愈守护已启用：每 5 分钟检查 Web socket，假死时自动重启服务。')
 
         return self._json(dict(
-            ok=True, app='fncleankernel', port=PORT,
+            ok=True, app='fncleankernel', access_mode='统一网关',
             host=host or '(无)', origin=origin, referer=referer,
             security_mode=mode_label, trusted_origins=trusted,
-            port_listening=port_ok,
+            port_listening=port_ok,   # 兼容旧前端；实际判定的是 unix socket
             watchdog_enabled=not wd_disabled,
             watchdog_last_log=wd_last[:200],
             hints=hints,

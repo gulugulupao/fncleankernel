@@ -49,5 +49,13 @@ if [ -d /etc/systemd/system ] && command -v systemctl >/dev/null 2>&1; then
     echo "[fncleankernel] watchdog timer installed" >> "$VAR/log/install.log" 2>&1
 fi
 
+# v1.7.9：清掉旧版本（<=1.7.7）以 TCP 端口语义写的 watchdog 日志，
+# 避免新用户在「网络诊断」里看到 "port 8097 listening" 的误导信息。
+if [ -f "$VAR/log/watchdog.log" ]; then
+    if grep -q "port [0-9]* listening" "$VAR/log/watchdog.log" 2>/dev/null; then
+        mv -f "$VAR/log/watchdog.log" "$VAR/log/watchdog-legacy-port.log" 2>/dev/null
+    fi
+fi
+
 echo "[fncleankernel] installed; web=$APP/web/server.py" >> "$VAR/log/install.log" 2>&1
 exit 0

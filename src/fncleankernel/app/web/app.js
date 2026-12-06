@@ -716,7 +716,8 @@
         btn.textContent = '重新诊断';
         box.hidden = false;
         var facts = [
-          ['服务端口', d.port + (d.port_listening ? ' · 正常监听' : ' · 未监听'), d.port_listening ? 'good' : 'bad'],
+          ['访问入口', d.access_mode || '统一网关', ''],
+          ['Web 通道', d.port_listening ? 'Unix Socket 就绪' : 'Socket 未就绪', d.port_listening ? 'good' : 'bad'],
           ['安全模式', d.security_mode || '—', ''],
           ['自愈守护', d.watchdog_enabled ? '已启用' : '已禁用', d.watchdog_enabled ? 'good' : 'bad'],
           ['当前 Host', d.host || '—', ''],
@@ -731,7 +732,7 @@
           var isWarn = /^警告|未登记|禁用/.test(h);
           return '<div class="' + (isWarn ? 'warn' : '') + '">' + esc(h) + '</div>';
         }).join('');
-        pill(d.port_listening ? 'ok' : 'danger', d.port_listening ? '网络诊断完成' : '诊断：端口未监听');
+        pill(d.port_listening ? 'ok' : 'danger', d.port_listening ? '网络诊断完成' : '诊断：Web 通道异常');
       })
       .catch(function (e) {
         btn.disabled = false;

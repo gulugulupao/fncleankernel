@@ -174,9 +174,16 @@
     return x ? x.name : id;
   }
 
-  // 底部提示与确认弹窗按勾选项动态生成：只有涉及内核包变更才提 update-grub
+  // v1.8.1：底部提示与确认弹窗按【实际内核包数量】动态生成。
+  // 引擎侧 do_kernel 只在 purge_list 非空时为真，无旧内核时跳过 update-grub；
+  // 文案必须与之一致，否则"0 个包"还提示"强制执行"会误导用户。
+  function hasKernelWork(sel) {
+    if (sel.indexOf('old_kernel') < 0) return false;
+    var pl = (lastScan && lastScan.purge_list) || [];
+    return pl.length > 0;
+  }
   function actionNote(sel) {
-    return sel.indexOf('old_kernel') >= 0
+    return hasKernelWork(sel)
       ? '清理结束后会强制执行 update-grub'
       : '本次不涉及内核，不会刷新引导菜单';
   }
@@ -440,7 +447,9 @@
       // 请求被拒 / 无任何可执行项：如实说没动系统
       desc = '本次未执行清理，系统文件与引导配置均未改动。';
     } else if (st === 'OK') {
-      desc = '选中项已处理完成；保留内核与锁定状态均已复核，引导配置已强制刷新。';
+      // v1.8.1：缓存-only 路径 grub.executed=false，不能再写"已强制刷新"
+      desc = '选中项已处理完成；保留内核与锁定状态均已复核。' +
+        (grubExec ? '引导配置已强制刷新。' : '本次未涉及内核与引导，未刷新引导配置。');
     } else if (bad) {
       desc = grubExec
         ? '详情见下方提示与日志；引导配置已按铁律强制刷新。'
@@ -537,7 +546,7 @@
       var x = findItem(id);
       return '· ' + itemLabel(id) + (x ? '（' + x.size_str + '）' : '');
     });
-    var tail = sel.indexOf('old_kernel') >= 0
+    var tail = hasKernelWork(sel)
       ? '当前运行内核与最新版本内核始终保留。\n清理结束后将强制执行 sudo update-grub。'
       : '本次只清缓存，不涉及内核与引导，不会执行 update-grub。';
     if (!window.confirm('即将执行以下 ' + sel.length + ' 项清理：\n\n' +

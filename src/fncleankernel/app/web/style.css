@@ -357,3 +357,56 @@ footer.aboutline {
 @media (max-width: 640px) {
   .netcheck-grid { grid-template-columns: 1fr; }
 }
+
+/* ===== v1.8.0 一键体检：一次点击，安全检查 + 访问诊断同时呈现 ===== */
+.checkup-card { margin-bottom: 16px; }
+.checkup-summary {
+  display: flex; align-items: center; gap: 10px; flex-wrap: wrap;
+  padding: 10px 14px; border-radius: 8px; margin-bottom: 14px;
+  background: #e6f7ea; color: #2b8a3e;
+}
+.checkup-icon {
+  display: inline-flex; align-items: center; justify-content: center;
+  width: 22px; height: 22px; border-radius: 50%; flex: none;
+  background: #2b8a3e; color: #fff; font-size: 13px; font-weight: 600;
+}
+.checkup-card.has-warn .checkup-icon { background: #d9480f; }
+.checkup-card.has-error .checkup-icon { background: #c92a2a; }
+.checkup-summary strong { font-size: 14px; }
+.checkup-count { margin-left: auto; font-size: 12.5px; opacity: .85; }
+.checkup-card.has-warn .checkup-summary { background: #fff0e0; color: #d9480f; }
+.checkup-card.has-error .checkup-summary { background: #fdeaea; color: #c92a2a; }
+.checkup-grid {
+  display: grid; grid-template-columns: repeat(auto-fit, minmax(240px, 1fr)); gap: 12px;
+}
+.checkup-panel {
+  background: #f6f8fa; border: 1px solid #e3e8ef; border-radius: 8px; padding: 12px 14px;
+}
+.checkup-panel-hd {
+  display: flex; align-items: center; justify-content: space-between; gap: 8px;
+  margin-bottom: 8px; padding-bottom: 8px; border-bottom: 1px solid #e3e8ef;
+}
+.checkup-panel-hd strong { font-size: 13px; }
+.checkup-badge {
+  font-size: 11.5px; padding: 2px 8px; border-radius: 10px;
+  background: #e6f7ea; color: #2b8a3e;
+}
+.checkup-badge.bad { background: #fdeaea; color: #c92a2a; }
+.checkup-badge.warn { background: #fff0e0; color: #d9480f; }
+.checkup-row {
+  font-size: 12.5px; line-height: 1.6; padding: 5px 0;
+  border-bottom: 1px solid #eef0f3; word-break: break-all;
+}
+.checkup-row:last-child { border-bottom: 0; }
+.checkup-row b { font-weight: 500; margin-right: 6px; }
+.checkup-row b.ok { color: #2b8a3e; }
+.checkup-row b.bad { color: #c92a2a; }
+.checkup-row span.ok, .checkup-row span.good { color: #2b8a3e; }
+.checkup-row span.bad { color: #c92a2a; }
+.checkup-row span.warn { color: #d9480f; }
+.checkup-row .sub { color: #6b7684; font-size: 11.5px; margin-top: 2px; }
+.checkup-panel .netcheck-hints { margin-top: 10px; padding: 9px 11px; font-size: 12px; }
+@media (max-width: 640px) {
+  .checkup-grid { grid-template-columns: 1fr; }
+  .checkup-count { margin-left: 0; width: 100%; }
+}

@@ -1284,6 +1284,11 @@ def do_clean(dry=False, items=None):
         R['keep'] = d['keep_pkgs']
         R['remove'] = d['candidates']
         R['purge_list'] = d['purge']
+        # v1.8.1：勾了 old_kernel 但扫描结果 0 个包时，实际没有内核包变更。
+        # 置 do_kernel=False 让 finally 跳过 update-grub：与前端文案一致，
+        # 避免无意义写盘，也不把零风险的缓存清理污染成 GRUB_FAILED。
+        if do_kernel and not d['purge']:
+            do_kernel = False
         R['extra_packages'] = d['extra_packages']
         R['hold']['installed'] = d['hold_installed']
         R['hold']['to_unlock'] = d['hold_to_unlock']
@@ -1354,10 +1359,10 @@ def do_clean(dry=False, items=None):
         note(R, '实引导链路：%s → %s（文件存在，且指向保留内核）' %
              (bl['real'], bl.get('boot_kernel_path') or 'grub.cfg'))
 
-        # 无旧内核分支
+        # 无旧内核分支（v1.8.1：do_kernel 已在上面置 False，finally 会跳过 update-grub）
         if not d['purge']:
             R['status'] = 'NO_OLD_KERNEL'
-            note(R, '没有可安全删除的旧内核；仍会按要求强制执行 update-grub。')
+            note(R, '没有可安全删除的旧内核；本次不涉及内核包变更，跳过 update-grub。')
             return R
 
         # 安全断言 C：apt 预演不得触碰保留包

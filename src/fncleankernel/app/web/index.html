@@ -4,7 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1">
 <title>系统盘清理助手 · fnOS ARM</title>
-<link rel="stylesheet" href="/app/fncleankernel/style.css?v=16">
+<link rel="stylesheet" href="/app/fncleankernel/style.css?v=18">
 </head>
 <body>
 <div class="wrap">
@@ -19,8 +19,8 @@
     </div>
     <div class="hd-right">
       <span class="pill" id="pill-status">正在扫描</span>
-      <button class="btn btn-ghost" id="btn-selfcheck">安全自检</button>
       <button class="btn btn-ghost" id="btn-scan">重新扫描</button>
+      <button class="btn btn-primary" id="btn-checkup">一键体检</button>
     </div>
   </header>
 
@@ -28,10 +28,30 @@
     <span>设备信息读取中…</span>
   </section>
 
-  <section class="card" id="selfcheck-card" hidden>
-    <h2>安全自检（只读，不改系统）</h2>
-    <p class="sub" id="selfcheck-verdict">—</p>
-    <div id="selfcheck-list"></div>
+  <!-- v1.8.0：一键体检 —— 一次点击同时出「安全检查 + 访问诊断」 -->
+  <section class="card checkup-card" id="checkup-card" hidden>
+    <div class="checkup-summary" id="checkup-summary">
+      <span class="checkup-icon" id="checkup-icon">✓</span>
+      <strong id="checkup-verdict">体检完成</strong>
+      <span class="checkup-count" id="checkup-count"></span>
+    </div>
+    <div class="checkup-grid">
+      <div class="checkup-panel">
+        <div class="checkup-panel-hd">
+          <strong>安全检查</strong>
+          <span class="checkup-badge" id="checkup-sec-badge">—</span>
+        </div>
+        <div id="checkup-sec-list"></div>
+      </div>
+      <div class="checkup-panel">
+        <div class="checkup-panel-hd">
+          <strong>访问诊断</strong>
+          <span class="checkup-badge" id="checkup-net-badge">—</span>
+        </div>
+        <div id="checkup-net-list"></div>
+        <div class="netcheck-hints" id="checkup-net-hints"></div>
+      </div>
+    </div>
   </section>
 
   <section class="banner" id="ssh-banner" hidden>
@@ -159,22 +179,6 @@
     </section>
   </details>
 
-  <!-- ===== 网络诊断：v1.7.9 新增 ===== -->
-  <section class="card" id="netcheck-card">
-    <div class="card-hd">
-      <h2>网络诊断</h2>
-      <span class="hint">打不开页面时看这里</span>
-    </div>
-    <p class="diag-desc">检查当前访问入口、安全模式、自愈守护状态。如果只是某个来源打不开，这里会告诉你去哪改。</p>
-    <div class="actions">
-      <button class="btn btn-ghost" id="btn-netcheck" type="button">开始网络诊断</button>
-    </div>
-    <div id="netcheck-result" hidden>
-      <div class="netcheck-grid" id="netcheck-facts"></div>
-      <div class="netcheck-hints" id="netcheck-hints"></div>
-    </div>
-  </section>
-
   <!-- ===== 诊断包导出：置于页面最底部 ===== -->
   <section class="card diag-card">
     <div class="card-hd">
@@ -188,7 +192,7 @@
   </section>
 
   <footer class="aboutline" aria-label="作者信息">
-    <span class="who">系统盘清理助手 v1.7.9</span>
+    <span class="who">系统盘清理助手 v1.8.0</span>
     <span>作者：<b>很多问题的小明同学</b></span>
     <span id="qrTrigger" class="qr-trigger" role="button" tabindex="0"
           title="点击查看公众号二维码">公众号：<b>很多问题的小明同学</b></span>
@@ -222,6 +226,6 @@
   </div>
 </div>
 
-<script src="/app/fncleankernel/app.js?v=16"></script>
+<script src="/app/fncleankernel/app.js?v=18"></script>
 </body>
 </html>

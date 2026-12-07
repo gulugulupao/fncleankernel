@@ -638,111 +638,120 @@
     if (e.key === 'Escape') { qrClose(); cronClose(); }
   });
 
-  // v1.7 F1：安全自检（只读），逐项显示通过/未通过
-  function selfcheck() {
-    var btn = $('btn-selfcheck');
-    var card = $('selfcheck-card');
+  // ===== v1.8.0：一键体检 —— 一次点击，安全检查 + 访问诊断同时出结果 =====
+  function checkup() {
+    var btn = $('btn-checkup');
+    var card = $('checkup-card');
     if (!btn || !card) return;
     btn.disabled = true;
-    var old = btn.textContent;
-    btn.textContent = '自检中…';
+    btn.textContent = '体检中…';
     card.hidden = false;
-    $('selfcheck-verdict').textContent = '正在只读检查（不改系统）…';
-    $('selfcheck-list').innerHTML = '';
-    fetch(BASE + '/api/selfcheck', { cache: 'no-store' })
-      .then(function (r) { return r.json(); })
-      .then(function (d) {
-        $('selfcheck-verdict').textContent = d.verdict || d.status_text || '—';
-        var rows = (d.checks || []).map(function (c) {
-          var color = c.ok ? 'var(--color-text-success, #1D9E75)' : 'var(--color-text-danger, #A32D2D)';
-          return '<div style="padding:6px 0;border-bottom:1px solid var(--color-border-tertiary)">' +
-            '<b style="color:' + color + '">' + (c.ok ? '✓' : '✗') + '</b> ' +
-            esc(c.name) + '<div class="sub">' + esc(c.detail || '') +
-            (c.hint ? ' ｜ ' + esc(c.hint) : '') + '</div></div>';
-        }).join('');
-        $('selfcheck-list').innerHTML = rows || '<p class="sub">没有检查项（' +
-          esc(d.status_text || '未知原因') + '）</p>';
-      })
-      .catch(function (e) {
-        $('selfcheck-verdict').textContent = '自检请求失败：' + e;
-      })
-      .finally(function () { btn.disabled = false; btn.textContent = old; });
-  }
-  $('btn-selfcheck').addEventListener('click', selfcheck);
-  $('btn-scan').addEventListener('click', function () { scan(true); });
-  $('btn-clean').addEventListener('click', clean);
-  // v1.6.2：统一用 fetch 等服务端采集真正完成（诊断要几十秒，早前 WebView 分支
-  // 用 iframe + 固定 1.5s 定时器，采集没完就报"已发起下载"，是假成功）。
-  // 拿到 blob 后：优先用系统分享（App WebView 里最可靠），否则 a.download；
-  // 都不支持则如实提示换浏览器打开再导出，不再谎报成功。
-  // v1.7：删掉"复制诊断信息"——完整诊断报告 8 万字符塞进剪贴板会被
-  // 微信/输入法截断，反而误事；导出诊断包才是唯一可靠通道。
-  // v1.7.1：删掉靠 UA 猜环境的判定，也删掉 fetch→blob→a.click() 的下载路径
-  // （飞牛 App WebView 拦截 blob:，实测弹「下载失败」）。改为统一走
-  // <a href="/api/diagnose" download> 标准导航下载，服务端直接流式返回 zip 附件。
-  $('btn-export-diag').addEventListener('click', function () {
-    var btn = $('btn-export-diag');
-    btn.disabled = true;
-    pill('busy', '正在采集诊断（约需几十秒）');
+    $('checkup-verdict').textContent = '正在检查（只读，不改系统）…';
+    $('checkup-count').textContent = '';
+    $('checkup-icon').textContent = '…';
+    card.className = 'card checkup-card';
+    $('checkup-sec-badge').textContent = '检查中';
+    $('checkup-net-badge').textContent = '检查中';
+    $('checkup-sec-list').innerHTML = '';
+    $('checkup-net-list').innerHTML = '';
+    $('checkup-net-hints').innerHTML = '';
 
-    // v1.7.1 修复：飞牛 App 内置 WebView 会拦截 blob: 下载（用户实测弹「下载失败」）。
-    // 直接走 <a href="/api/diagnose" download> 的标准导航下载——服务端接口本身就带
-    // Content-Disposition: attachment，比 fetch→blob→a.click() 可靠得多。
-    // 一个临时链接元素即可，普通浏览器与 App WebView 都用同一条路。
-    var a = document.createElement('a');
-    a.href = BASE + '/api/diagnose';
-    a.download = 'fncleankernel-diagnose.zip';
-    document.body.appendChild(a);
-    try {
-      a.click();
-      pill('ok', '诊断包下载已开始；若 App 未弹出保存，请点右上角「···」用浏览器打开');
-    } catch (e) {
-      pill('danger', '下载启动失败：' + String(e));
-    }
-    document.body.removeChild(a);
-    setTimeout(function () { btn.disabled = false; }, 3000);
-  });
-
-  // ===== v1.7.3 网络诊断 =====
-  $('btn-netcheck').addEventListener('click', function () {
-    var btn = $('btn-netcheck');
-    var box = $('netcheck-result');
-    btn.disabled = true;
-    btn.textContent = '诊断中…';
-    fetch(BASE + '/api/netcheck', { cache: 'no-store' })
+    // 两个接口并发请求；各自成功/失败独立呈现，互不阻塞
+    var secP = fetch(BASE + '/api/selfcheck', { cache: 'no-store' })
       .then(function (r) { return r.json(); })
-      .then(function (d) {
-        btn.disabled = false;
-        btn.textContent = '重新诊断';
-        box.hidden = false;
+      .catch(function (e) { return { __err: String(e) }; });
+    var netP = fetch(BASE + '/api/netcheck', { cache: 'no-store' })
+      .then(function (r) { return r.json(); })
+      .catch(function (e) { return { __err: String(e) }; });
+
+    Promise.all([secP, netP]).then(function (res) {
+      btn.disabled = false;
+      btn.textContent = '重新体检';
+      var sec = res[0], net = res[1];
+
+      // --- 安全检查 ---
+      var secRows = [], secPass = 0, secTotal = 0, secErr = false;
+      if (sec && !sec.__err) {
+        var checks = sec.checks || [];
+        secTotal = checks.length;
+        checks.forEach(function (c) {
+          if (c.ok) secPass++;
+          secRows.push('<div class="checkup-row">' +
+            '<b class="' + (c.ok ? 'ok' : 'bad') + '">' + (c.ok ? '✓' : '✗') + '</b>' +
+            '<span>' + esc(c.name) + '</span>' +
+            (c.detail ? '<div class="sub">' + esc(c.detail) +
+              (c.hint ? ' ｜ ' + esc(c.hint) : '') + '</div>' : '') + '</div>');
+        });
+        if (!checks.length) {
+          secErr = true;
+          secRows.push('<div class="checkup-row"><b class="bad">✗</b><span>' +
+            esc(sec.status_text || '没有检查项') + '</span></div>');
+        }
+      } else {
+        secErr = true;
+        secRows.push('<div class="checkup-row"><b class="bad">✗</b><span>自检请求失败：' +
+          esc(sec && sec.__err ? sec.__err : '未知') + '</span></div>');
+      }
+      $('checkup-sec-list').innerHTML = secRows.join('');
+      $('checkup-sec-badge').textContent = secErr ? '异常' : (secPass + '/' + secTotal + ' 通过');
+      $('checkup-sec-badge').className = 'checkup-badge ' + (secErr ? 'bad' : 'ok');
+
+      // --- 访问诊断 ---
+      var netRows = [], netBad = 0;
+      if (net && !net.__err) {
         var facts = [
-          ['访问入口', d.access_mode || '统一网关', ''],
-          ['Web 通道', d.port_listening ? 'Unix Socket 就绪' : 'Socket 未就绪', d.port_listening ? 'good' : 'bad'],
-          ['安全模式', d.security_mode || '—', ''],
-          ['自愈守护', d.watchdog_enabled ? '已启用' : '已禁用', d.watchdog_enabled ? 'good' : 'bad'],
-          ['当前 Host', d.host || '—', ''],
-          ['当前 Origin', d.origin || '—', ''],
-          ['可信域名', (d.trusted_origins && d.trusted_origins.length) ? d.trusted_origins.join('、') : '（无）', ''],
-          ['守护最近动作', d.watchdog_last_log || '（无记录）', '']
+          ['访问入口', net.access_mode || '统一网关', ''],
+          ['Web 通道', net.port_listening ? 'Unix Socket 就绪' : 'Socket 未就绪', net.port_listening ? 'ok' : 'bad'],
+          ['安全模式', net.security_mode || '—', ''],
+          ['自愈守护', net.watchdog_enabled ? '已启用' : '已禁用', net.watchdog_enabled ? 'ok' : 'warn'],
+          ['当前 Host', net.host || '—', ''],
+          ['当前 Origin', net.origin || '—', ''],
+          ['可信域名', (net.trusted_origins && net.trusted_origins.length) ? net.trusted_origins.join('、') : '（无）', '']
         ];
-        $('netcheck-facts').innerHTML = facts.map(function (x) {
-          return '<div class="nc-item ' + x[2] + '"><b>' + esc(x[0]) + '</b><span>' + esc(x[1]) + '</span></div>';
-        }).join('');
-        $('netcheck-hints').innerHTML = (d.hints || []).map(function (h) {
+        facts.forEach(function (x) {
+          if (x[2] === 'bad' || x[2] === 'warn') netBad++;
+          netRows.push('<div class="checkup-row">' +
+            '<b>' + esc(x[0]) + '</b><span class="' + x[2] + '">' + esc(x[1]) + '</span></div>');
+        });
+        $('checkup-net-hints').innerHTML = (net.hints || []).map(function (h) {
           var isWarn = /^警告|未登记|禁用/.test(h);
           return '<div class="' + (isWarn ? 'warn' : '') + '">' + esc(h) + '</div>';
         }).join('');
-        pill(d.port_listening ? 'ok' : 'danger', d.port_listening ? '网络诊断完成' : '诊断：Web 通道异常');
-      })
-      .catch(function (e) {
-        btn.disabled = false;
-        btn.textContent = '开始网络诊断';
-        box.hidden = false;
-        $('netcheck-facts').innerHTML = '';
-        $('netcheck-hints').innerHTML = '<div class="warn">诊断请求失败：' + esc(String(e)) + '</div>';
-      });
-  });
+      } else {
+        netBad++;
+        netRows.push('<div class="checkup-row"><b>诊断</b><span class="bad">诊断请求失败：' +
+          esc(net && net.__err ? net.__err : '未知') + '</span></div>');
+      }
+      $('checkup-net-list').innerHTML = netRows.join('');
+      $('checkup-net-badge').textContent = netBad ? (netBad + ' 项异常') : '正常';
+      $('checkup-net-badge').className = 'checkup-badge ' + (netBad ? 'bad' : 'ok');
 
+      // --- 汇总条 ---
+      var problems = (secErr ? 1 : (secTotal - secPass)) + netBad;
+      if (problems === 0) {
+        card.className = 'card checkup-card all-ok';
+        $('checkup-icon').textContent = '✓';
+        $('checkup-verdict').textContent = secTotal + ' 项检查通过 · 访问链路正常';
+        $('checkup-count').textContent = '安全检查 ' + secPass + '/' + secTotal + ' · 访问诊断正常';
+        pill('ok', '体检完成');
+      } else if (problems <= 2) {
+        card.className = 'card checkup-card has-warn';
+        $('checkup-icon').textContent = '!';
+        $('checkup-verdict').textContent = problems + ' 项待确认 · 详见下方';
+        $('checkup-count').textContent = '安全检查 ' + secPass + '/' + secTotal + ' · 访问诊断 ' + (netBad ? netBad + ' 项异常' : '正常');
+        pill('warn', '体检有提醒');
+      } else {
+        card.className = 'card checkup-card has-error';
+        $('checkup-icon').textContent = '!';
+        $('checkup-verdict').textContent = problems + ' 项异常 · 暂不建议清理';
+        $('checkup-count').textContent = '安全检查 ' + secPass + '/' + secTotal + ' · 访问诊断 ' + (netBad ? netBad + ' 项异常' : '正常');
+        pill('danger', '体检发现异常');
+      }
+    });
+  }
+  $('btn-checkup').addEventListener('click', checkup);
+  $('btn-scan').addEventListener('click', function () { scan(true); });
+  $('btn-clean').addEventListener('click', clean);
   // ===== v1.7.4 SSH 状态实时刷新 =====
   // 扫描结果里的 SSH 状态是缓存的（页面加载时取一次），用户开了 SSH 后横幅不会消失。
   // 这里加轻量轮询（只查 systemctl is-active，毫秒级）+ 手动刷新按钮。

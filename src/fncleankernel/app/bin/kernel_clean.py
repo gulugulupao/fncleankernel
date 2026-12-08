@@ -1644,6 +1644,13 @@ def do_selfcheck():
     add('系统盘可用空间充足', root_avail and root_avail > LOW_SPACE_KB,
         '%d MB 可用（门槛 %d MB）' %
         ((root_avail or 0) // 1024, LOW_SPACE_KB // 1024))
+    # v1.8.2：升级后 sudoers 可能丢失（upgrade_callback 旧版为空），
+    # 自检提前发现，别等用户点清理才报 "sudo: a password is required"。
+    sudoers = '/etc/sudoers.d/fncleankernel'
+    sudoers_ok = os.path.exists(sudoers) and os.path.getsize(sudoers) > 0
+    add('特权白名单就绪', sudoers_ok,
+        '%s %s' % (sudoers, '存在' if sudoers_ok else '缺失'),
+        '缺失时清理会失败：卸载后重装应用，或执行 install-sudoers.sh')
 
     failed = [c for c in checks if not c['ok']]
     return dict(mode='selfcheck', time=datetime.now().strftime('%Y-%m-%d %H:%M:%S'),

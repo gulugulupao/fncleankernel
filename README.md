@@ -5,7 +5,7 @@
 **通用 ARM 版飞牛 fnOS 的「系统盘体检 + 逐项清理」第三方应用 —— 给板载 EMMC 腾空间。**
 **与飞牛官方无关，是社区开发者做的小工具。**
 
-![版本](https://img.shields.io/badge/version-v1.8.1-blue)
+![版本](https://img.shields.io/badge/version-v1.8.2-blue)
 ![平台](https://img.shields.io/badge/platform-ARM%20fnOS-orange)
 ![许可](https://img.shields.io/badge/license-MIT%20%2B%20附加条款-green)
 ![设备](https://img.shields.io/badge/设备-OEC%20%2F%20OES-lightgrey)
@@ -13,7 +13,7 @@
 
 作者：[很多问题的小明同学](https://github.com/gulugulupao) · 公众号：很多问题的小明同学
 
-[下载安装包 v1.8.1](https://github.com/gulugulupao/fncleankernel/releases/download/v1.8.1/fncleankernel-V1.8.1.fpk) · [使用说明](使用说明.md) · [Release](https://github.com/gulugulupao/fncleankernel/releases)
+[下载安装包 v1.8.2](https://github.com/gulugulupao/fncleankernel/releases/download/v1.8.2/fncleankernel-V1.8.2.fpk) · [使用说明](使用说明.md) · [Release](https://github.com/gulugulupao/fncleankernel/releases)
 
 </div>
 
@@ -86,7 +86,7 @@
 | ☑️ 逐项勾选 | 旧内核、apt 缓存、日志轮转、活跃日志强制轮转、Cron 邮件、监控残留 —— **扫描时显示真机实测大小**，中风险项需二次确认 |
 | 🛡️ 只清系统盘 | 清理项都作用于 `/` 所在文件系统，**绝不碰数据卷**；`/vol*` 只读体检（唯一例外「监控残留」只清自有产物、保留在用采样目录） |
 | 📜 历史可查 | 每次清理落一条记录：趋势图 + 上次结果 + 完整日志 + 一键复制诊断信息 |
-| ⚙️ 铁律收尾 | **只有确实有旧内核包要删时**，无论成功/失败/异常都强制执行 `sudo update-grub`；勾了旧内核但 0 个包、或只清缓存，则跳过并写明原因（v1.8.1 修正）|
+| ⚙️ 铁律收尾 | **只有确实有旧内核包要删时**，无论成功/失败/异常都强制执行 `sudo update-grub`；勾了旧内核但 0 个包、或只清缓存，则跳过并写明原因（v1.8.2 修正）|
 | 🔑 无需 SSH | 清理走应用内 sudoers 白名单，网页点一下即可；SSH 只用于异常时手工排障，不是清理的前提 |
 
 ---
@@ -113,7 +113,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/gulugulupao/fncleankernel/releases) 下载最新版 `fncleankernel-V1.8.1.fpk`（文件名带版本号，方便区分版本）。
+1. 到 [Releases](https://github.com/gulugulupao/fncleankernel/releases) 下载最新版 `fncleankernel-V1.8.2.fpk`（文件名带版本号，方便区分版本）。
 2. 飞牛桌面「应用中心」→ 右上角「手动安装」→ 选择该文件。
 3. 装好后点「系统盘清理助手」打开，手机浏览器也能用（页面自动排成窄屏版式）。
 
@@ -125,7 +125,7 @@
 <summary>📦 仓库内容</summary>
 
 ```
-fncleankernel-V1.8.1.fpk  构建好的安装包（文件名含版本号，与 Releases 中一致）
+fncleankernel-V1.8.2.fpk  构建好的安装包（文件名含版本号，与 Releases 中一致）
 src/fncleankernel/        应用源码（fpk 工程）：引擎 kernel_clean.py、Web 后端 server.py、前端、图标、脚本、manifest
                           特权代理 bin/kc-priv.sh（sudoers 唯一放行入口）+ config/privilege（run-as=package）
 screenshots/              README 中展示的界面截图

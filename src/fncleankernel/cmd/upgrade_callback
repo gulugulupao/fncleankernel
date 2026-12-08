@@ -1,3 +1,18 @@
 #!/bin/bash
-### Called after the user upgrades the application.
+# Called after the user upgrades the application.
+# v1.8.2：飞牛升级流程不跑 install_callback，而 uninstall_callback 会删 sudoers。
+# 旧版这里只有 exit 0，导致升级后白名单丢失，清理时报 "sudo: a password is required"。
+set +e
+APP="${TRIM_APPDEST:-/vol1/@appcenter/fncleankernel}"
+
+# 补回最小特权白名单（与安装时同一脚本）
+if [ -f "$APP/bin/install-sudoers.sh" ]; then
+    bash "$APP/bin/install-sudoers.sh" 2>/dev/null
+fi
+
+# 补注册命令行入口（升级时软链可能被清掉）
+chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/bin/kc-priv.sh" \
+         "$APP/bin/install-sudoers.sh" "$APP/bin/watchdog.sh" "$APP/web/server.py" 2>/dev/null
+ln -sf "$APP/bin/kclean" /usr/local/bin/kclean 2>/dev/null
+
 exit 0

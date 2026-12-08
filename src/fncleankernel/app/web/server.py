@@ -250,10 +250,20 @@ def run_engine(args, timeout=1300):
         try:
             return json.loads(out[out.find('{'):out.rfind('}') + 1])
         except Exception:
+            err = (p.stderr or '')
             _web_log('ENGINE_PARSE_FAIL',
-                     'stderr=%s | stdout=%s' % ((p.stderr or '')[-400:], out[-400:]))
+                     'stderr=%s | stdout=%s' % (err[-400:], out[-400:]))
+            # v1.8.2：sudoers 白名单丢失时 sudo -n 会报 "a password is required"。
+            # 旧版只显示"引擎输出解析失败"，用户完全不知道发生了什么。
+            if 'password is required' in err or 'sudo:' in err.lower():
+                hint = ('特权白名单未生效（sudo 要求密码）。这是升级流程未重装 sudoers 导致的。'
+                        '请先在飞牛应用中心把本应用卸载后重新安装一次；'
+                        '或 SSH 登录后执行：sudo bash /vol1/@appcenter/fncleankernel/bin/install-sudoers.sh')
+                return dict(status='ERROR', status_text='特权配置缺失，清理未执行',
+                            warnings=[hint, '系统文件与引导配置均未改动。'],
+                            log=[], grub=dict(executed=False))
             return dict(status='ERROR', status_text='引擎输出解析失败',
-                        warnings=[(p.stderr or '')[-800:], out[-800:]],
+                        warnings=[err[-800:], out[-800:]],
                         log=[], grub=dict(executed=False))
     except subprocess.TimeoutExpired:
         _web_log('ENGINE_TIMEOUT', 'args=%s timeout=%s' % (args, timeout))

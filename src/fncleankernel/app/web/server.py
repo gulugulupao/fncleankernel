@@ -232,17 +232,11 @@ def run_engine(args, timeout=1300):
     env = os.environ.copy()
     env.setdefault('TRIM_APPDEST', APP)
     env.setdefault('TRIM_PKGVAR', VAR)
-    # v1.7.8：Web 以包用户运行；只有写操作（--clean / --fix-cron-mail）需要 root。
-    # 通过 sudoers 放行的最小代理 kc-priv.sh 执行，代理内部再校验 action。
-    # 只读扫描 / 自检 / 诊断仍是包用户直接跑，不碰 sudo。
-    write_ops = ('--clean', '--fix-cron-mail')
-    if any(a in write_ops for a in args):
-        # 完整透传参数：--items=... 等勾选项必须一起带过去，否则引擎按空列表处理。
-        # server.py 上游已对 items 做 ALLOWED_ITEMS 白名单过滤；代理侧再校验一次格式。
-        cmd = ['sudo', '-n', os.path.join(APP, 'bin', 'kc-priv.sh'),
-               '--engine'] + list(args)
-    else:
-        cmd = [sys.executable, ENGINE] + args
+    # v1.8.3：应用以 root 运行（用户已不需要上架审核），直接跑引擎。
+    # v1.7.8~v1.8.2 曾用 sudoers 白名单 + 包用户，飞牛升级流程不跑回调导致
+    # 白名单每次升级必丢，清理报 "sudo: a password is required"。
+    # 保留统一网关鉴权与 Unix Socket（不暴露端口），只去掉 sudoers 这层脆弱依赖。
+    cmd = [sys.executable, ENGINE] + list(args)
     try:
         p = subprocess.run(cmd, capture_output=True, text=True, timeout=timeout,
                            env=env, errors='replace')
@@ -253,15 +247,7 @@ def run_engine(args, timeout=1300):
             err = (p.stderr or '')
             _web_log('ENGINE_PARSE_FAIL',
                      'stderr=%s | stdout=%s' % (err[-400:], out[-400:]))
-            # v1.8.2：sudoers 白名单丢失时 sudo -n 会报 "a password is required"。
-            # 旧版只显示"引擎输出解析失败"，用户完全不知道发生了什么。
-            if 'password is required' in err or 'sudo:' in err.lower():
-                hint = ('特权白名单未生效（sudo 要求密码）。这是升级流程未重装 sudoers 导致的。'
-                        '请先在飞牛应用中心把本应用卸载后重新安装一次；'
-                        '或 SSH 登录后执行：sudo bash /vol1/@appcenter/fncleankernel/bin/install-sudoers.sh')
-                return dict(status='ERROR', status_text='特权配置缺失，清理未执行',
-                            warnings=[hint, '系统文件与引导配置均未改动。'],
-                            log=[], grub=dict(executed=False))
+            # v1.8.3：已去掉 sudoers 代理，不会再有 "a password is required"。
             return dict(status='ERROR', status_text='引擎输出解析失败',
                         warnings=[err[-800:], out[-800:]],
                         log=[], grub=dict(executed=False))

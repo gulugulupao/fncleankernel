@@ -1,7 +1,5 @@
 {
   "defaults": {
-    "run-as": "package"
-  },
-  "username": "fncleankernel",
-  "groupname": "fncleankernel"
+    "run-as": "root"
+  }
 }

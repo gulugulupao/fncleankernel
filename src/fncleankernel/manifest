@@ -1,5 +1,5 @@
 appname               = fncleankernel
-version               = 1.8.5
+version               = 1.8.6
 display_name          = 系统盘清理助手
 desc                  = 通用 ARM 版飞牛 fnOS 系统盘体检与清理工具。逐项勾选，只清系统盘，不碰数据卷。<br><br>核心功能<br>1. 空间体检：一眼看清 /usr 占多少；更新前预检基于真机实测的更新峰值（额外占用 1.11 GB），给出 1.29 GB 建议线；数据卷只读展示。<br>2. 逐项清理：旧内核、apt 缓存、日志轮转、活跃日志强制轮转、Cron 告警邮件，扫描时显示实测大小；中风险项需二次确认。<br>3. 历史可查：每次清理落一条记录，趋势图、上次结果、完整日志与诊断包导出。<br>4. 引导刷新：涉及内核包变更时，无论清理成功、失败、无旧内核还是内核被锁定，最后都强制执行 update-grub；只清缓存时自动跳过。<br><br>安全边界<br>只作用于 / 所在文件系统，绝不碰数据卷<br>保留当前内核与最新版本内核，hold 临时解锁后恢复<br>apt 预演白名单、u-boot 实引导断言全程保留<br>journal 实测在 tmpfs 内存盘，只作提示、不清理<br><br>适用：ARM 版飞牛 fnOS。开源 MIT + 附加保护条款。
 source                = thirdparty
@@ -11,4 +11,4 @@ desktop_uidir         = ui
 desktop_applaunchname = fncleankernel.Application
 checkport             = false
 ctl_stop              = true
-changelog             = v1.8.5：导出诊断包时底部弹出「约 5 秒后会弹出下载框」提示，3.5 秒自动消失。v1.8.4：修复导出诊断包按钮无响应。
+changelog             = v1.8.6：诊断包提示改为按钮下方内联条（不遮挡内容），顶部状态改短句。v1.8.5：导出诊断包等待提示。

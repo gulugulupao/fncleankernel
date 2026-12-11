@@ -172,12 +172,8 @@
     </section>
   </details>
 
-  <details class="fold-card" id="fold-boot">
-    <summary>引导链路</summary>
-    <section class="card fold-inner bootcard">
-      <div id="bootinfo" class="bootinfo">—</div>
-    </section>
-  </details>
+  <!-- v1.8.7：移除「引导链路」展示区块——安全结论已在「一键体检」与清理断言中，
+       详细信息在诊断包里（bootloader 字段 + 诊断报告的实引导一节），页面无需重复展示。 -->
 
   <!-- ===== 诊断包导出：置于页面最底部 ===== -->
   <section class="card diag-card">
@@ -194,7 +190,7 @@
   </section>
 
   <footer class="aboutline" aria-label="作者信息">
-    <span class="who">系统盘清理助手 v1.8.6</span>
+    <span class="who">系统盘清理助手 v1.8.7</span>
     <span>作者：<b>很多问题的小明同学</b></span>
     <span id="qrTrigger" class="qr-trigger" role="button" tabindex="0"
           title="点击查看公众号二维码">公众号：<b>很多问题的小明同学</b></span>
@@ -228,6 +224,6 @@
   </div>
 </div>
 
-<script src="/app/fncleankernel/app.js?v=24"></script>
+<script src="/app/fncleankernel/app.js?v=25"></script>
 </body>
 </html>

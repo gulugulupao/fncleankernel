@@ -353,24 +353,12 @@
       .catch(function () { $('last-result').textContent = '上次执行结果读取失败。'; });
   }
 
-  function renderBoot(R) {
-    var b = R.bootloader || {};
-    var bits = [];
-    bits.push('<b>实际引导：</b>' + esc(b.real || '未知'));
-    if (b.boot_kernel_path) {
-      bits.push('<b>引导内核文件：</b>' + esc(b.boot_kernel_path) +
-        ' <span style="color:' + (b.boot_kernel_ok ? '#2b8a3e' : '#c92a2a') + '">' +
-        (b.boot_kernel_ok ? '存在' : '缺失') + '</span>');
-    }
-    bits.push('<b>grub.cfg：</b>' + (b.grub_cfg ? '存在' : '不存在'));
-    bits.push('<b>update-grub：</b>' + esc(b.update_grub || '未找到'));
-    $('bootinfo').innerHTML = bits.join('<br>');
-  }
+  // v1.8.7：移除 renderBoot——引导链路信息已在「一键体检」与诊断包中，
+  // 页面不再重复展示（后端 bootloader_info() 仍是安全断言核心，保持不变）。
 
   function renderScan(R) {
     lastScan = R;
     renderDevice(R);
-    renderBoot(R);
 
     var sp = R.space || {};
     $('s-root').textContent = mb(sp.root_before_kb || sp.root_after_kb);

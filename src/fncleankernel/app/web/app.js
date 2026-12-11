@@ -37,6 +37,23 @@
     e.className = 'pill ' + (cls || '');
     e.textContent = txt;
   }
+  // v1.8.5：底部居中轻量提示，默认显示 3.5 秒后自动消失。
+  var toastTimer = null;
+  function showToast(title, sub, ms) {
+    var t = $('kc-toast');
+    if (!t) return;
+    t.innerHTML = '<span class="kc-toast-title">' + esc(title) + '</span>' +
+      (sub ? '<span class="kc-toast-sub">' + esc(sub) + '</span>' : '');
+    t.hidden = false;
+    // 强制回流后再加 show，保证淡入动画生效
+    void t.offsetWidth;
+    t.className = 'kc-toast show';
+    if (toastTimer) clearTimeout(toastTimer);
+    toastTimer = setTimeout(function () {
+      t.className = 'kc-toast';
+      setTimeout(function () { t.hidden = true; }, 200);
+    }, ms || 3500);
+  }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
       return { '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;' }[c];
@@ -769,7 +786,10 @@
   $('btn-export-diag').addEventListener('click', function () {
     var btn = $('btn-export-diag');
     btn.disabled = true;
-    pill('busy', '正在采集诊断（约需几十秒）');
+    // v1.8.5：实测后端采集约 5 秒才返回 zip，先弹提示（3.5 秒自动消失），
+    // 避免用户以为按钮没反应而反复点。
+    showToast('正在采集诊断包', '约 5 秒后会弹出下载框，请稍候', 3500);
+    pill('busy', '正在采集诊断…');
     var a = document.createElement('a');
     a.href = BASE + '/api/diagnose';
     a.download = 'fncleankernel-diagnose.zip';

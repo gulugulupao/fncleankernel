@@ -121,8 +121,7 @@ pre {
   white-space: pre-wrap; word-break: break-all;
   font-family: ui-monospace, SFMono-Regular, Consolas, monospace;
 }
-.bootinfo { font-size: 12.5px; color: #57606a; word-break: break-all; }
-.bootinfo b { color: #1f2328; }
+/* v1.8.7：移除 .bootinfo 样式（引导链路展示区块已删） */
 /* ===== 诊断包导出（页面最底部） ===== */
 .diag-card { margin-top: 12px; }
 .diag-desc { margin: 0 0 4px; color: #57606a; font-size: 12.5px; line-height: 1.7; }

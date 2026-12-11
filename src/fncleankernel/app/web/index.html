@@ -28,7 +28,7 @@
     <span>设备信息读取中…</span>
   </section>
 
-  <!-- v1.8.4：一键体检 —— 一次点击同时出「安全检查 + 访问诊断」 -->
+  <!-- v1.8.0：一键体检 —— 一次点击同时出「安全检查 + 访问诊断」 -->
   <section class="card checkup-card" id="checkup-card" hidden>
     <div class="checkup-summary" id="checkup-summary">
       <span class="checkup-icon" id="checkup-icon">✓</span>
@@ -192,7 +192,7 @@
   </section>
 
   <footer class="aboutline" aria-label="作者信息">
-    <span class="who">系统盘清理助手 v1.8.4</span>
+    <span class="who">系统盘清理助手 v1.8.5</span>
     <span>作者：<b>很多问题的小明同学</b></span>
     <span id="qrTrigger" class="qr-trigger" role="button" tabindex="0"
           title="点击查看公众号二维码">公众号：<b>很多问题的小明同学</b></span>
@@ -226,6 +226,9 @@
   </div>
 </div>
 
-<script src="/app/fncleankernel/app.js?v=22"></script>
+<!-- 轻量提示：导出诊断包等需要等待的操作，底部居中弹出，3.5 秒自动消失 -->
+<div class="kc-toast" id="kc-toast" hidden></div>
+
+<script src="/app/fncleankernel/app.js?v=23"></script>
 </body>
 </html>

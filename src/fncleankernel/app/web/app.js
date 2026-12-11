@@ -761,6 +761,29 @@
   $('btn-checkup').addEventListener('click', checkup);
   $('btn-scan').addEventListener('click', function () { scan(true); });
   $('btn-clean').addEventListener('click', clean);
+
+  // ===== v1.8.4：恢复诊断包导出绑定 =====
+  // v1.8.0 重写 app.js 时误删了这段，导致按钮存在但点了没反应（v1.8.0~v1.8.3 均有此 bug）。
+  // 统一走 <a href="/api/diagnose" download> 标准导航下载：飞牛 App WebView 会拦截
+  // fetch→blob→a.click() 路径（实测弹「下载失败」），标准导航在浏览器和 App 里都可靠。
+  $('btn-export-diag').addEventListener('click', function () {
+    var btn = $('btn-export-diag');
+    btn.disabled = true;
+    pill('busy', '正在采集诊断（约需几十秒）');
+    var a = document.createElement('a');
+    a.href = BASE + '/api/diagnose';
+    a.download = 'fncleankernel-diagnose.zip';
+    document.body.appendChild(a);
+    try {
+      a.click();
+      pill('ok', '诊断包下载已开始；若 App 未弹出保存，请点右上角「···」用浏览器打开');
+    } catch (e) {
+      pill('danger', '下载启动失败：' + String(e));
+    }
+    document.body.removeChild(a);
+    setTimeout(function () { btn.disabled = false; }, 3000);
+  });
+
   // ===== v1.7.4 SSH 状态实时刷新 =====
   // 扫描结果里的 SSH 状态是缓存的（页面加载时取一次），用户开了 SSH 后横幅不会消失。
   // 这里加轻量轮询（只查 systemctl is-active，毫秒级）+ 手动刷新按钮。

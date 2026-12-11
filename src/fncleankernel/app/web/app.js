@@ -37,22 +37,16 @@
     e.className = 'pill ' + (cls || '');
     e.textContent = txt;
   }
-  // v1.8.5：底部居中轻量提示，默认显示 3.5 秒后自动消失。
-  var toastTimer = null;
-  function showToast(title, sub, ms) {
-    var t = $('kc-toast');
-    if (!t) return;
-    t.innerHTML = '<span class="kc-toast-title">' + esc(title) + '</span>' +
-      (sub ? '<span class="kc-toast-sub">' + esc(sub) + '</span>' : '');
-    t.hidden = false;
-    // 强制回流后再加 show，保证淡入动画生效
-    void t.offsetWidth;
-    t.className = 'kc-toast show';
-    if (toastTimer) clearTimeout(toastTimer);
-    toastTimer = setTimeout(function () {
-      t.className = 'kc-toast';
-      setTimeout(function () { t.hidden = true; }, 200);
-    }, ms || 3500);
+  // v1.8.6：内联提示条，跟在导出按钮下方展开，不遮挡任何内容，3.5 秒后收起。
+  var notifyTimer = null;
+  function showNotify(title, sub, ms) {
+    var n = $('diag-notify');
+    if (!n) return;
+    n.innerHTML = '<span class="dn-title">' + esc(title) + '</span>' +
+      (sub ? '<span class="dn-sub">' + esc(sub) + '</span>' : '');
+    n.hidden = false;
+    if (notifyTimer) clearTimeout(notifyTimer);
+    notifyTimer = setTimeout(function () { n.hidden = true; }, ms || 3500);
   }
   function esc(s) {
     return String(s == null ? '' : s).replace(/[&<>"]/g, function (c) {
@@ -786,19 +780,19 @@
   $('btn-export-diag').addEventListener('click', function () {
     var btn = $('btn-export-diag');
     btn.disabled = true;
-    // v1.8.5：实测后端采集约 5 秒才返回 zip，先弹提示（3.5 秒自动消失），
-    // 避免用户以为按钮没反应而反复点。
-    showToast('正在采集诊断包', '约 5 秒后会弹出下载框，请稍候', 3500);
-    pill('busy', '正在采集诊断…');
+    // v1.8.6：实测后端采集约 5 秒才返回 zip。
+    // 提示改成按钮下方的内联条（不遮挡内容），顶部 pill 只留短句，避免 UI 被长文案撑歪。
+    showNotify('正在采集诊断包', '约 5 秒后会弹出下载框，请稍候', 3500);
+    pill('busy', '采集中…');
     var a = document.createElement('a');
     a.href = BASE + '/api/diagnose';
     a.download = 'fncleankernel-diagnose.zip';
     document.body.appendChild(a);
     try {
       a.click();
-      pill('ok', '诊断包下载已开始；若 App 未弹出保存，请点右上角「···」用浏览器打开');
+      pill('ok', '下载已开始');
     } catch (e) {
-      pill('danger', '下载启动失败：' + String(e));
+      pill('danger', '下载失败');
     }
     document.body.removeChild(a);
     setTimeout(function () { btn.disabled = false; }, 3000);

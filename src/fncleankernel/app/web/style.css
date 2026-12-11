@@ -410,3 +410,22 @@ footer.aboutline {
   .checkup-grid { grid-template-columns: 1fr; }
   .checkup-count { margin-left: 0; width: 100%; }
 }
+
+/* ===== v1.8.5 轻量提示 toast：底部居中，3.5 秒自动消失 ===== */
+.kc-toast {
+  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
+  z-index: 9999; max-width: calc(100vw - 40px);
+  background: #1f2328; color: #fff; border-radius: 10px;
+  padding: 12px 20px; font-size: 13.5px; line-height: 1.6;
+  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
+  opacity: 0; transition: opacity .18s ease;
+  pointer-events: none; text-align: center;
+}
+.kc-toast.show { opacity: 1; }
+.kc-toast .kc-toast-title {
+  display: block; font-weight: 600; margin-bottom: 2px; color: #fff;
+}
+.kc-toast .kc-toast-sub { display: block; font-size: 12px; color: #c9d1d9; }
+@media (max-width: 640px) {
+  .kc-toast { bottom: 20px; font-size: 13px; padding: 10px 16px; }
+}

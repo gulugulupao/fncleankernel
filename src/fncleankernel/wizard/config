@@ -15,7 +15,7 @@
       },
       {
         "type": "tips",
-        "helpText": "示例：office.app.5ddd.com  或  office.example.com,*.corp.example.com。只填域名，不要带 https:// 和端口。支持 *.example.com 通配子域。"
+        "helpText": "示例：office.example.com  或  office.example.com,*.corp.example.com。只填域名，不要带 https:// 和端口。支持 *.example.com 通配子域。"
       },
       {
         "type": "select",

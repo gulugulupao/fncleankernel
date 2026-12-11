@@ -5,7 +5,7 @@
 **通用 ARM 版飞牛 fnOS 的「系统盘体检 + 逐项清理」第三方应用 —— 给板载 EMMC 腾空间。**
 **与飞牛官方无关，是社区开发者做的小工具。**
 
-![版本](https://img.shields.io/badge/version-v1.8.2-blue)
+![版本](https://img.shields.io/badge/version-v1.8.3-blue)
 ![平台](https://img.shields.io/badge/platform-ARM%20fnOS-orange)
 ![许可](https://img.shields.io/badge/license-MIT%20%2B%20附加条款-green)
 ![设备](https://img.shields.io/badge/设备-OEC%20%2F%20OES-lightgrey)
@@ -13,7 +13,7 @@
 
 作者：[很多问题的小明同学](https://github.com/gulugulupao) · 公众号：很多问题的小明同学
 
-[下载安装包 v1.8.2](https://github.com/gulugulupao/fncleankernel/releases/download/v1.8.2/fncleankernel-V1.8.2.fpk) · [使用说明](使用说明.md) · [Release](https://github.com/gulugulupao/fncleankernel/releases)
+[下载安装包 v1.8.3](https://github.com/gulugulupao/fncleankernel/releases/download/v1.8.3/fncleankernel-V1.8.3.fpk) · [使用说明](使用说明.md) · [Release](https://github.com/gulugulupao/fncleankernel/releases)
 
 </div>
 
@@ -63,13 +63,13 @@
 | 官方规范 | 本应用的实现 |
 | --- | --- |
 | [Manifest](https://developer.fnnas.com/docs/core-concepts/manifest/) | `source=thirdparty`、`platform=arm`、`os_min_version`、`desktop_uidir/appname` 等字段按规范填写 |
-| [应用权限](https://developer.fnnas.com/docs/core-concepts/privilege/) | `config/privilege` 用 `run-as=package` + 专用用户 `fncleankernel`，**Web 服务不以 root 运行** |
+| 应用权限 | `config/privilege` 用 `run-as=root`（用户已不需要上架审核，root 直跑引擎，避免飞牛升级丢 sudoers 的老问题）|
 | [统一网关](https://developer.fnnas.com/docs/core-concepts/gateway-registration/) | `app/ui/config` 配 `gatewayPrefix=/app/fncleankernel` + `gatewaySocket=app.sock`，后端监听 Unix Socket，**由系统校验 NAS 登录态**，不监听 `0.0.0.0` |
 | [为什么建议应用增加鉴权](https://developer.fnnas.com/docs/faq/#%E4%B8%BA%E4%BB%80%E4%B9%88%E5%BB%BA%E8%AE%AE%E5%BA%94%E7%94%A8%E5%A2%9E%E5%8A%A0%E9%89%B4%E6%9D%83) | 复用系统登录，未登录访问返回 `invalid token`；写接口另有同源校验 + 执行确认 |
-| [可以用 root 权限跑应用吗](https://developer.fnnas.com/docs/faq/#%E5%8F%AF%E4%BB%A5%E7%94%A8%20root%20%E6%9D%83%E9%99%90%E8%B7%91%E5%BA%94%E7%94%A8%E5%90%97) | 安装准备确需特权时收窄：写操作经 `/etc/sudoers.d/fncleankernel` 白名单，只放行一个受限代理 `kc-priv.sh`，脚本内部再校验 action；只读扫描完全不碰 sudo |
+| 特权实现 | v1.8.3 起 Web 以 root 运行，直接执行引擎；统一网关仍校验登录态、不监听 TCP 端口 |
 | 开发者证书签名 | 用 `fnpack` 构建、开发者证书签名，fpk 内 `META-INF/` 签名三件套齐全 |
 
-一次真实的审核反馈（"Web 以 root 跑 + 监听公网 + 未登录可扫描"）促使 v1.7.8 做了上述整改，OEC / OES 双机实测：进程为包用户、8097 无 TCP 监听、未登录返回 `invalid token`。
+v1.7.8~v1.8.2 曾按审核要求降为包用户 + sudoers 白名单，但飞牛升级流程不执行回调、白名单每次升级必丢；v1.8.3 改回 root 直跑引擎，保留网关鉴权与 Unix Socket（不监听端口）。
 
 ---
 
@@ -86,7 +86,7 @@
 | ☑️ 逐项勾选 | 旧内核、apt 缓存、日志轮转、活跃日志强制轮转、Cron 邮件、监控残留 —— **扫描时显示真机实测大小**，中风险项需二次确认 |
 | 🛡️ 只清系统盘 | 清理项都作用于 `/` 所在文件系统，**绝不碰数据卷**；`/vol*` 只读体检（唯一例外「监控残留」只清自有产物、保留在用采样目录） |
 | 📜 历史可查 | 每次清理落一条记录：趋势图 + 上次结果 + 完整日志 + 一键复制诊断信息 |
-| ⚙️ 铁律收尾 | **只有确实有旧内核包要删时**，无论成功/失败/异常都强制执行 `sudo update-grub`；勾了旧内核但 0 个包、或只清缓存，则跳过并写明原因（v1.8.2 修正）|
+| ⚙️ 铁律收尾 | **只有确实有旧内核包要删时**，无论成功/失败/异常都强制执行 `sudo update-grub`；勾了旧内核但 0 个包、或只清缓存，则跳过并写明原因（v1.8.3 修正）|
 | 🔑 无需 SSH | 清理走应用内 sudoers 白名单，网页点一下即可；SSH 只用于异常时手工排障，不是清理的前提 |
 
 ---
@@ -113,7 +113,7 @@
 
 ## 安装
 
-1. 到 [Releases](https://github.com/gulugulupao/fncleankernel/releases) 下载最新版 `fncleankernel-V1.8.2.fpk`（文件名带版本号，方便区分版本）。
+1. 到 [Releases](https://github.com/gulugulupao/fncleankernel/releases) 下载最新版 `fncleankernel-V1.8.3.fpk`（文件名带版本号，方便区分版本）。
 2. 飞牛桌面「应用中心」→ 右上角「手动安装」→ 选择该文件。
 3. 装好后点「系统盘清理助手」打开，手机浏览器也能用（页面自动排成窄屏版式）。
 
@@ -125,7 +125,7 @@
 <summary>📦 仓库内容</summary>
 
 ```
-fncleankernel-V1.8.2.fpk  构建好的安装包（文件名含版本号，与 Releases 中一致）
+fncleankernel-V1.8.3.fpk  构建好的安装包（文件名含版本号，与 Releases 中一致）
 src/fncleankernel/        应用源码（fpk 工程）：引擎 kernel_clean.py、Web 后端 server.py、前端、图标、脚本、manifest
                           特权代理 bin/kc-priv.sh（sudoers 唯一放行入口）+ config/privilege（run-as=package）
 screenshots/              README 中展示的界面截图

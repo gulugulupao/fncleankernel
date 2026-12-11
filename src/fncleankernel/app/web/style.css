@@ -411,21 +411,14 @@ footer.aboutline {
   .checkup-count { margin-left: 0; width: 100%; }
 }
 
-/* ===== v1.8.5 轻量提示 toast：底部居中，3.5 秒自动消失 ===== */
-.kc-toast {
-  position: fixed; left: 50%; bottom: 32px; transform: translateX(-50%);
-  z-index: 9999; max-width: calc(100vw - 40px);
-  background: #1f2328; color: #fff; border-radius: 10px;
-  padding: 12px 20px; font-size: 13.5px; line-height: 1.6;
-  box-shadow: 0 6px 24px rgba(0, 0, 0, .18);
-  opacity: 0; transition: opacity .18s ease;
-  pointer-events: none; text-align: center;
+/* ===== v1.8.6 内联提示条：跟在导出按钮下方，不遮挡任何内容 ===== */
+.diag-notify {
+  margin: 12px 0 0; padding: 10px 14px;
+  background: #F0FDF4; border: 1px solid #BBF7D0;
+  border-left: 3px solid #059669; border-radius: 8px;
+  font-size: 13px; line-height: 1.65; color: #374151;
 }
-.kc-toast.show { opacity: 1; }
-.kc-toast .kc-toast-title {
-  display: block; font-weight: 600; margin-bottom: 2px; color: #fff;
+.diag-notify .dn-title {
+  display: block; font-weight: 600; color: #059669; margin-bottom: 2px;
 }
-.kc-toast .kc-toast-sub { display: block; font-size: 12px; color: #c9d1d9; }
-@media (max-width: 640px) {
-  .kc-toast { bottom: 20px; font-size: 13px; padding: 10px 16px; }
-}
+.diag-notify .dn-sub { display: block; font-size: 12.5px; color: #6b7684; }

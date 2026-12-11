@@ -7,15 +7,10 @@ VAR="${TRIM_PKGVAR:-/vol1/@appdata/fncleankernel}"
 mkdir -p "$VAR/log" "$VAR/run" 2>/dev/null
 chmod +x "$APP/cmd/"* 2>/dev/null
 chmod +x "$APP/bin/kclean" "$APP/bin/kernel_clean.py" "$APP/bin/watchdog.sh" \
-         "$APP/bin/kc-priv.sh" "$APP/web/server.py" 2>/dev/null
+         "$APP/web/server.py" 2>/dev/null
 chmod -R a+rX "$APP/web" "$APP/ui" 2>/dev/null
 
-# v1.8.2：sudoers 安装逻辑抽到 bin/install-sudoers.sh，install/upgrade 共用。
-# 旧版用 command -v visudo，回调环境 PATH 不含 /usr/sbin 时找不到 visudo，
-# 直接跳过安装 → 清理时报 "sudo: a password is required"。
-if [ -f "$APP/bin/install-sudoers.sh" ]; then
-    bash "$APP/bin/install-sudoers.sh" 2>/dev/null
-fi
+# v1.8.3：应用以 root 运行，不再需要 sudoers 白名单（升级必丢的老问题已根治）。
 
 # 命令行入口，方便沿用 SSH 手动清理习惯：kclean scan / dry-run / clean
 ln -sf "$APP/bin/kclean" /usr/local/bin/kclean 2>/dev/null

@@ -548,6 +548,12 @@
     var tail = hasKernelWork(sel)
       ? '当前运行内核与最新版本内核始终保留。\n清理结束后将强制执行 sudo update-grub。'
       : '本次只清缓存，不涉及内核与引导，不会执行 update-grub。';
+    // v1.8.8：若元包锚定在待删旧内核上，明确告知将一并移除这些元包锚点。
+    var mp = (lastScan && lastScan.meta_to_purge) || [];
+    if (mp.length && hasKernelWork(sel)) {
+      tail += '\n注意：检测到内核元包锚定在待删旧内核上，将一并移除 ' + mp.length +
+        ' 个元包锚点（' + mp.join('、') + '）；不影响当前内核启动，后续系统更新会自动补回。';
+    }
     if (!window.confirm('即将执行以下 ' + sel.length + ' 项清理：\n\n' +
       lines.join('\n') + '\n\n' + tail + '\n\n确认继续？')) return;
     // 中风险项需要第二次确认

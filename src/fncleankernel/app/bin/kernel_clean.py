@@ -143,8 +143,9 @@ def ver_key(v):
 
 
 def dpkg_installed(pattern):
-    """返回已安装包 {pkg: {version, want, size_kb}}"""
-    fmt = '${Package}|${Version}|${db:Status-Status}|${db:Status-Want}|${Installed-Size}\n'
+    """返回已安装包 {pkg: {version, want, size_kb, depends}}"""
+    fmt = ('${Package}|${Version}|${db:Status-Status}|${db:Status-Want}|'
+           '${Installed-Size}|${Depends}\n')
     rc, out, _ = sh(['dpkg-query', '-W', '-f=' + fmt, pattern], timeout=120)
     ret = {}
     for line in out.splitlines():
@@ -155,8 +156,24 @@ def dpkg_installed(pattern):
             size = int(p[4])
         except Exception:
             size = 0
-        ret[p[0]] = dict(version=p[1], want=p[3], size_kb=size)
+        ret[p[0]] = dict(version=p[1], want=p[3], size_kb=size,
+                         depends=(p[5] if len(p) > 5 else ''))
     return ret
+
+
+# v1.8.8：元包（如 linux-image-arm64）精确依赖某个具体内核包时，
+# 若该元包永远保护，删它依赖的旧内核会导致 apt 预演 rc=100 全盘卡死。
+# 只在 Depends 能唯一解析出锚定包、且锚定包属于待删列表时才一并处理。
+META_IMG_TOKEN = re.compile(r'linux-image-(\d[A-Za-z0-9.+_-]*)')
+
+
+def anchored_image(depends_str):
+    """从 Depends 提取元包锚定的具体内核包名；不确定返回 None（fail-closed）。"""
+    if not depends_str or '|' in depends_str:
+        return None
+    found = set('linux-image-' + m.group(1)
+                for m in META_IMG_TOKEN.finditer(depends_str))
+    return next(iter(found)) if len(found) == 1 else None
 
 
 def selections():
@@ -356,9 +373,26 @@ def collect():
     hold_installed = sorted(p for p in concrete if sel.get(p) == 'hold')
     hold_to_unlock = [p for p in purge if sel.get(p) == 'hold']
 
+    # v1.8.8：保守处理锚定在待删旧内核上的 linux-image-* 元包。
+    # 元包若锚定保留内核、或 Depends 解析不出 / 含 '|' 或关系，一律继续保护。
+    # 只处理 linux-image-* 元包；linux-headers-arm64、linux-modules-trim-extra
+    # 仍在 protected 中，若它们锚定旧内核则预演失败、安全中止（宁可清不掉也不误删）。
+    meta_to_purge = []
+    meta_to_unhold = []
+    for m in sorted(meta):
+        anchor = anchored_image(imgs.get(m, {}).get('depends', ''))
+        if anchor is None or anchor in keep_pkgs or anchor not in purge:
+            continue
+        meta_to_purge.append(m)
+        if sel.get(m) == 'hold':
+            meta_to_unhold.append(m)
+    purge = purge + meta_to_purge
+    hold_to_unlock = hold_to_unlock + meta_to_unhold
+
     return dict(cur=cur, cur_pkg=cur_pkg, latest_pkg=latest_pkg,
                 keep_pkgs=sorted(keep_pkgs), keep_versions=sorted(keep_versions),
-                meta=meta, candidates=candidates, purge=purge, rows=rows,
+                meta=meta, meta_to_purge=meta_to_purge,
+                candidates=candidates, purge=purge, rows=rows,
                 hold_installed=hold_installed, hold_to_unlock=hold_to_unlock,
                 selections=sel, imgs=imgs, hdrs=hdrs, mods=mods,
                 extra_packages=sorted(p for p in purge if p not in candidates))
@@ -1236,6 +1270,7 @@ def do_scan(force=False):
         R['keep'] = d['keep_pkgs']
         R['remove'] = d['candidates']
         R['purge_list'] = d['purge']
+        R['meta_to_purge'] = d.get('meta_to_purge', [])
         R['extra_packages'] = d['extra_packages']
         R['hold']['installed'] = d['hold_installed']
         R['hold']['to_unlock'] = d['hold_to_unlock']
@@ -1353,7 +1388,7 @@ def do_clean(dry=False, items=None):
             R['status'] = 'UNSAFE_PLAN'
             note(R, 'UNSAFE_PLAN：无法从实引导配置解析引导内核版本'
                     '（%s），为避免在未知引导链路上误删内核已中止；'
-                    '原始引导配置可用「复制诊断信息」查看。' %
+                    '原始引导配置可用「导出诊断包」查看。' %
                  (bl.get('real') or '未知'), 'warnings')
             return R
         note(R, '实引导链路：%s → %s（文件存在，且指向保留内核）' %
@@ -1371,10 +1406,16 @@ def do_clean(dry=False, items=None):
         sim = (sim_out + sim_err)
         R['purge']['simulate'] = sim[-5000:]
         planned = re.findall(r'^\s*(?:Remv|Purg)\s+(\S+)', sim_out, re.M)
-        protected = set(d['keep_pkgs']) | set(d['meta']) | {
+        # v1.8.8：指向保留内核的元包继续保护；锚定待删旧内核的元包按
+        # Depends 判定后已加入 purge，从 protected 中排除，使预演能通过。
+        mtp = d.get('meta_to_purge', [])
+        protected = set(d['keep_pkgs']) | (set(d['meta']) - set(mtp)) | {
             'linux-headers-arm64', 'linux-libc-dev', 'linux-base',
             'initramfs-tools', 'initramfs-tools-core',
             'linux-modules-trim-extra', 'grub2-common', 'grub-common'}
+        if mtp:
+            note(R, '元包锚定待删旧内核，已一并纳入清理：%s' %
+                 ', '.join(mtp), 'warnings')
         unsafe = [p for p in planned if p in protected]
         if rc != 0:
             R['status'] = 'UNSAFE_PLAN'
